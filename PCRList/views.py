@@ -125,6 +125,8 @@ def pcr_list_api(request):
 
     page = int(data.get('page', 1))
     page_size = int(data.get('page_size', 20))
+    # 导出模式：跳过逐行权限计算，避免全量导出时的 N+1 查询
+    export_mode = bool(data.get('export_mode', False))
 
     queryset = PCR.objects.all()
 
@@ -165,7 +167,7 @@ def pcr_list_api(request):
     data_list = []
     for pcr in page_obj:
         can_delete = False
-        if user_info:
+        if user_info and not export_mode:
             can_delete = check_permission(user_info, pcr.Compalproject)
         data_list.append({
             'id': pcr.id,

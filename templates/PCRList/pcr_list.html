@@ -49,7 +49,7 @@
                     <el-form-item><el-button type="primary" @click="searchData" icon="el-icon-search">搜索</el-button></el-form-item>
                     <el-form-item><el-button type="success" @click="openCreateDialog" icon="el-icon-plus">新增PCR</el-button></el-form-item>
                     <el-form-item><el-button type="warning" @click="showUploadDialog = true" icon="el-icon-upload">Excel上传</el-button></el-form-item>
-                    <el-form-item><el-button type="info" @click="exportToExcel" icon="el-icon-download">导出Excel</el-button></el-form-item>
+                    <el-form-item><el-button type="info" @click="exportToExcel" :loading="exporting" icon="el-icon-download">导出Excel</el-button></el-form-item>
                     <el-form-item>
                         <el-button type="text" @click="advancedVisible = !advancedVisible" :title="advancedVisible ? '收起高级筛选' : '展开高级筛选'">
                             ${ advancedVisible ? '收起' : '高级筛选' }
@@ -405,6 +405,7 @@ new Vue({
             currentPage: 1,
             pageSize: 100,
             loading: false,
+            exporting: false,
             dialogVisible: false,
             dialogTitle: '新增PCR',
             form: this.getEmptyForm(),
@@ -781,37 +782,66 @@ new Vue({
                 this.$message.error('统计数据解析失败，请查看控制台错误');
             }
         },
-        exportToExcel() {
-            if (!this.statsLoaded || !this.tableData.length) {
+        async exportToExcel() {
+            if (!this.statsLoaded) {
                 this.$message.warning('暂无数据可导出');
                 return;
             }
-            const statsHeaders = ['维度', 'Sample Qty', 'HC Qty', 'HC Days', 'PD', 'Device fee (USD)'];
-            const statsRowsData = this.statsRows.map(row => [
-                row.dimension, row.sample_qty, row.hc_qty, row.hc_days, row.pd, row.device_fee_usd
-            ]);
-            const mainHeaders = [
-                'No', 'PCR No', 'PCR Title', 'Customer', 'Year', 'Project', 'Phase', 'Category',
-                'Receive Date', 'Status', 'Sample Qty', 'HC Qty', 'HC Days', 'PD',
-                'Device Fee (USD)', 'PM send NRE to Sales', 'Execution Start', 'Execution End',
-                'Whether In Budget', 'In budget but cost add', 'Remark', '報NRE郵件'
-            ];
-            const mainRows = this.tableData.map((row, index) => [
-                index + 1, row.pcr_no, row.pcr_title, row.Customer, row.year, row.Project, row.phase, row.category,
-                row.receive_date, row.status, row.sample_qty, row.hc_qty, row.hc_days, row.pd,
-                row.device_fee_usd, row.pm_send_nre_to_sales ? 'Yes' : 'No', row.execution_start, row.execution_end,
-                row.whether_in_budget ? 'Yes' : 'No', row.in_budget_but_cost_add ? 'Yes' : 'No', row.remark,
-                row.attachment ? 'Yes' : 'No'
-            ]);
-            const titleRowExtended = ['DQA NRE to PM', '', '', '', '', ''];
-            const emptyRow = [''];
-            const worksheetData = [titleRowExtended, statsHeaders, ...statsRowsData, emptyRow, mainHeaders, ...mainRows];
-            const ws = XLSX.utils.aoa_to_sheet(worksheetData);
-            ws['!cols'] = [{wch:22},{wch:14},{wch:12},{wch:12},{wch:10},{wch:15},{wch:5},{wch:8},{wch:16},{wch:30},{wch:12},{wch:18},{wch:12},{wch:12},{wch:8},{wch:12},{wch:18},{wch:15},{wch:18},{wch:18},{wch:20},{wch:12}];
-            const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, 'PCR_Statistics_and_List');
-            XLSX.writeFile(wb, `PCR_Export_${new Date().toISOString().slice(0,19).replace(/:/g, '-')}.xlsx`);
-            this.$message.success('导出成功');
+            this.exporting = true;
+            try {
+                // 按当前筛选条件拉取全部数据（不受分页限制）
+                const dateRange = this.searchForm.dateRange || [];
+                const params = {
+                    start_date: dateRange[0] || '',
+                    end_date: dateRange[1] || '',
+                    customer: this.searchForm.customer || '',
+                    phase: this.searchForm.phase || '',
+                    year: this.searchForm.year || '',
+                    compalproject: this.searchForm.compalproject || '',
+                    category: this.searchForm.category || '',
+                    page: 1,
+                    page_size: this.total > 0 ? this.total : 100000,
+                    export_mode: true,
+                };
+                const res = await axios.post('/PCRList/api/list/', params);
+                const allRows = res.data.data || [];
+                if (!allRows.length) {
+                    this.$message.warning('暂无数据可导出');
+                    return;
+                }
+
+                const statsHeaders = ['维度', 'Sample Qty', 'HC Qty', 'HC Days', 'PD', 'Device fee (USD)'];
+                const statsRowsData = this.statsRows.map(row => [
+                    row.dimension, row.sample_qty, row.hc_qty, row.hc_days, row.pd, row.device_fee_usd
+                ]);
+                const mainHeaders = [
+                    'No', 'PCR No', 'PCR Title', 'Customer', 'Year', 'Project', 'Phase', 'Category',
+                    'Receive Date', 'Status', 'Sample Qty', 'HC Qty', 'HC Days', 'PD',
+                    'Device Fee (USD)', 'PM send NRE to Sales', 'Execution Start', 'Execution End',
+                    'Whether In Budget', 'In budget but cost add', 'Remark', '報NRE郵件'
+                ];
+                const mainRows = allRows.map((row, index) => [
+                    index + 1, row.pcr_no, row.pcr_title, row.Customer, row.year, row.Project, row.phase, row.category,
+                    row.receive_date, row.status, row.sample_qty, row.hc_qty, row.hc_days, row.pd,
+                    row.device_fee_usd, row.pm_send_nre_to_sales ? 'Yes' : 'No', row.execution_start, row.execution_end,
+                    row.whether_in_budget ? 'Yes' : 'No', row.in_budget_but_cost_add ? 'Yes' : 'No', row.remark,
+                    row.attachment ? 'Yes' : 'No'
+                ]);
+                const titleRowExtended = ['DQA NRE to PM', '', '', '', '', ''];
+                const emptyRow = [''];
+                const worksheetData = [titleRowExtended, statsHeaders, ...statsRowsData, emptyRow, mainHeaders, ...mainRows];
+                const ws = XLSX.utils.aoa_to_sheet(worksheetData);
+                ws['!cols'] = [{wch:22},{wch:14},{wch:12},{wch:12},{wch:10},{wch:15},{wch:5},{wch:8},{wch:16},{wch:30},{wch:12},{wch:18},{wch:12},{wch:12},{wch:8},{wch:12},{wch:18},{wch:15},{wch:18},{wch:18},{wch:20},{wch:12}];
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, 'PCR_Statistics_and_List');
+                XLSX.writeFile(wb, `PCR_Export_${new Date().toISOString().slice(0,19).replace(/:/g, '-')}.xlsx`);
+                this.$message.success(`导出成功，共 ${allRows.length} 条`);
+            } catch (e) {
+                console.error('❌ 导出失败:', e);
+                this.$message.error('导出失败');
+            } finally {
+                this.exporting = false;
+            }
         },
         getFullUrl(url) {
             if (!url) return '';
