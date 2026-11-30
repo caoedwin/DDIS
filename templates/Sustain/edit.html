@@ -103,7 +103,8 @@
                     <el-button type="primary" size="small" @click="searchTasks" icon="el-icon-search">搜索</el-button>
                     <el-button type="success" size="small" @click="openAddDialog" icon="el-icon-plus" v-if="canEdit">新增任务</el-button>
                     <el-button type="warning" size="small" @click="showUploadDialog = true" icon="el-icon-upload" v-if="canEdit">Excel上传</el-button>
-                    <el-button type="info" size="small" @click="downloadTemplate" icon="el-icon-download">下载模板</el-button>
+                    {% comment %}<el-button type="info" size="small" @click="downloadTemplate" icon="el-icon-download">下载模板</el-button>{% endcomment %}
+                    <el-button type="info" size="small" @click="downloadTemplatef" icon="el-icon-download">下载模板</el-button>
                     <el-button type="info" size="small" @click="exportToExcel" icon="el-icon-document">导出Excel</el-button>
                     <el-button type="danger" size="small" @click="batchDelete" icon="el-icon-delete" v-if="canEdit && selectedRows.length > 0">批量删除</el-button>
                 </div>
@@ -735,6 +736,9 @@
                 const wb = XLSX.utils.book_new();
                 XLSX.utils.book_append_sheet(wb, ws, 'SW Sustain Tracking');
                 XLSX.writeFile(wb, `SW_Sustain_Tracking_${Date.now()}.xlsx`);
+            },
+            downloadTemplatef() {
+                window.open('/static/src/modelfiles/sustain.xlsx', '_blank');
             },
             downloadTemplate() {
                 const baseColumns = [
