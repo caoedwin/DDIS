@@ -13,6 +13,38 @@ from .models import local_identity, Departments, Positions, MajorIfo, Portraits,
 from django.db.models.functions import ExtractYear
 
 DATE_FIELDS = ["RegistrationDate", "QuitDate", "LastPromotionData", "transferDate", "PlanQuitDate"]
+
+
+def _days_between(start, end=None):
+    """安全计算两个日期相差的天数，处理 None / datetime / date 混合。
+
+    零天时分秒的 timedelta 其 str() 会变成 '0:00:00'（无空格），旧代码
+    split(' ')[0] 取天数在这种场景下得到时间字符串，再 float() 就炸。
+    这里直接用 timedelta.days，绕开 str() 解析。
+    """
+    if start is None:
+        return 0
+    if end is None:
+        end = datetime.datetime.now().date()
+    if isinstance(start, datetime.datetime):
+        start = start.date()
+    if isinstance(end, datetime.datetime):
+        end = end.date()
+    try:
+        delta = end - start
+        return delta.days
+    except TypeError:
+        return 0
+
+
+def calc_seniority(start_date, end_date=None):
+    """计算年资（年），四舍五入到 1 位小数。负数视为 0。"""
+    days = _days_between(start_date, end_date)
+    if days < 0:
+        days = 0
+    return round(days / 365.0, 1)
+
+
 # 在循环开始前定义一个日期解析函数
 def parse_date(value):
     if not value or not value.strip():
@@ -498,17 +530,15 @@ def PersonalInfo_search(request):
                 if i.Status == "在職":
                     # print(type(datetime.datetime.now().date()),datetime.datetime.now().date(), type(i.RegistrationDate), i.RegistrationDate)
                     # print(type((datetime.datetime.now().date() - i.RegistrationDate)/365),(datetime.datetime.now().date() - i.RegistrationDate)/365)
-                    # print(str((datetime.datetime.now().date() - i.RegistrationDate)).split(' ')[0])
+
                     if datetime.datetime.now().date() > i.RegistrationDate:
-                        Seniority = round(
-                            float(str((datetime.datetime.now().date() - i.RegistrationDate)).split(' ')[0]) / 365, 1)
+                        Seniority = calc_seniority(i.RegistrationDate)
                     else:
                         Seniority = 0
                 else:
                     if i.QuitDate:
                         if i.QuitDate != i.RegistrationDate:
-                            Seniority = round(
-                                float(str((i.QuitDate - i.RegistrationDate)).split(' ')[0]) / 365, 1)
+                            Seniority = calc_seniority(i.RegistrationDate, i.QuitDate)
                     else:
                         Seniority = 0
                 Photolist = []
@@ -583,18 +613,15 @@ def PersonalInfo_search(request):
                     if i.Status == "在職":
                         # print(type(datetime.datetime.now().date()),datetime.datetime.now().date(), type(i.RegistrationDate), i.RegistrationDate)
                         # print(type((datetime.datetime.now().date() - i.RegistrationDate)/365),(datetime.datetime.now().date() - i.RegistrationDate)/365)
-                        # print(str((datetime.datetime.now().date() - i.RegistrationDate)).split(' ')[0])
+
                         if datetime.datetime.now().date() > i.RegistrationDate:
-                            Seniority = round(
-                                float(str((datetime.datetime.now().date() - i.RegistrationDate)).split(' ')[0]) / 365,
-                                1)
+                            Seniority = calc_seniority(i.RegistrationDate)
                         else:
                             Seniority = 0
                     else:
                         if i.QuitDate:
                             if i.QuitDate != i.RegistrationDate:
-                                Seniority = round(
-                                    float(str((i.QuitDate - i.RegistrationDate)).split(' ')[0]) / 365, 1)
+                                Seniority = calc_seniority(i.RegistrationDate, i.QuitDate)
                         else:
                             Seniority = 0
                     Photolist = []
@@ -637,18 +664,15 @@ def PersonalInfo_search(request):
                     if i.Status == "在職":
                         # print(type(datetime.datetime.now().date()),datetime.datetime.now().date(), type(i.RegistrationDate), i.RegistrationDate)
                         # print(type((datetime.datetime.now().date() - i.RegistrationDate)/365),(datetime.datetime.now().date() - i.RegistrationDate)/365)
-                        # print(str((datetime.datetime.now().date() - i.RegistrationDate)).split(' ')[0])
+
                         if datetime.datetime.now().date() > i.RegistrationDate:
-                            Seniority = round(
-                                float(str((datetime.datetime.now().date() - i.RegistrationDate)).split(' ')[0]) / 365,
-                                1)
+                            Seniority = calc_seniority(i.RegistrationDate)
                         else:
                             Seniority = 0
                     else:
                         if i.QuitDate:
                             if i.QuitDate != i.RegistrationDate:
-                                Seniority = round(
-                                    float(str((i.QuitDate - i.RegistrationDate)).split(' ')[0]) / 365, 1)
+                                Seniority = calc_seniority(i.RegistrationDate, i.QuitDate)
                         else:
                             Seniority = 0
                     Photolist = []
@@ -739,8 +763,7 @@ def PersonalInfo_search(request):
                     {"Department": i["DepartmentCode"], "GroupEmployees": GroupNumSearch,
                      "ChineseName": i["CNName"], "EntryTitle": i["PositionOld"],
                      "CurrentTitle": i["PositionNow"], "PromotionDate": str(i["LastPromotionData"]),
-                     "Intervaltime": round(
-                         float(str((i["LastPromotionData"] - LastLastPromotionData)).split(' ')[0]) / 365, 1) if i[
+                     "Intervaltime": calc_seniority(LastLastPromotionData, i["LastPromotionData"]) if i[
                          "LastPromotionData"] else "缺少晋升日期",
                      "beizhu": "晉升%s" % num, }
                 )
@@ -899,18 +922,15 @@ def PersonalInfo_edit(request):
                     if i.Status == "在職":
                         # print(type(datetime.datetime.now().date()),datetime.datetime.now().date(), type(i.RegistrationDate), i.RegistrationDate)
                         # print(type((datetime.datetime.now().date() - i.RegistrationDate)/365),(datetime.datetime.now().date() - i.RegistrationDate)/365)
-                        # print(str((datetime.datetime.now().date() - i.RegistrationDate)).split(' ')[0])
+
                         if datetime.datetime.now().date() > i.RegistrationDate:
-                            Seniority = round(
-                                float(str((datetime.datetime.now().date() - i.RegistrationDate)).split(' ')[0]) / 365,
-                                1)
+                            Seniority = calc_seniority(i.RegistrationDate)
                         else:
                             Seniority = 0
                     else:
                         if i.QuitDate:
                             if i.QuitDate != i.RegistrationDate:
-                                Seniority = round(
-                                    float(str((i.QuitDate - i.RegistrationDate)).split(' ')[0]) / 365, 1)
+                                Seniority = calc_seniority(i.RegistrationDate, i.QuitDate)
                         else:
                             Seniority = 0
                     Photolist = []
@@ -992,15 +1012,12 @@ def PersonalInfo_edit(request):
                         if i.Status == "在職":
                             # print(type(datetime.datetime.now().date()),datetime.datetime.now().date(), type(i.RegistrationDate), i.RegistrationDate)
                             # print(type((datetime.datetime.now().date() - i.RegistrationDate)/365),(datetime.datetime.now().date() - i.RegistrationDate)/365)
-                            # print(str((datetime.datetime.now().date() - i.RegistrationDate)).split(' ')[0])
-                            Seniority = round(
-                                float(str((datetime.datetime.now().date() - i.RegistrationDate)).split(' ')[0]) / 365,
-                                1)
+
+                            Seniority = calc_seniority(i.RegistrationDate)
                         else:
                             if i.QuitDate:
                                 if i.QuitDate != i.RegistrationDate:
-                                    Seniority = round(
-                                        float(str((i.QuitDate - i.RegistrationDate)).split(' ')[0]) / 365, 1)
+                                    Seniority = calc_seniority(i.RegistrationDate, i.QuitDate)
                             else:
                                 Seniority = 0
                         Photolist = []
@@ -1043,15 +1060,12 @@ def PersonalInfo_edit(request):
                         if i.Status == "在職":
                             # print(type(datetime.datetime.now().date()),datetime.datetime.now().date(), type(i.RegistrationDate), i.RegistrationDate)
                             # print(type((datetime.datetime.now().date() - i.RegistrationDate)/365),(datetime.datetime.now().date() - i.RegistrationDate)/365)
-                            # print(str((datetime.datetime.now().date() - i.RegistrationDate)).split(' ')[0])
-                            Seniority = round(
-                                float(str((datetime.datetime.now().date() - i.RegistrationDate)).split(' ')[0]) / 365,
-                                1)
+
+                            Seniority = calc_seniority(i.RegistrationDate)
                         else:
                             if i.QuitDate:
                                 if i.QuitDate != i.RegistrationDate:
-                                    Seniority = round(
-                                        float(str((i.QuitDate - i.RegistrationDate)).split(' ')[0]) / 365, 1)
+                                    Seniority = calc_seniority(i.RegistrationDate, i.QuitDate)
                             else:
                                 Seniority = 0
                         Photolist = []
@@ -1336,14 +1350,12 @@ def PersonalInfo_edit(request):
                         if i.Status == "在職":
                             # print(type(datetime.datetime.now().date()),datetime.datetime.now().date(), type(i.RegistrationDate), i.RegistrationDate)
                             # print(type((datetime.datetime.now().date() - i.RegistrationDate)/365),(datetime.datetime.now().date() - i.RegistrationDate)/365)
-                            # print(str((datetime.datetime.now().date() - i.RegistrationDate)).split(' ')[0])
-                            Seniority = round(float(
-                                str((datetime.datetime.now().date() - i.RegistrationDate)).split(' ')[0]) / 365, 1)
+
+                            Seniority = calc_seniority(i.RegistrationDate)
                         else:
                             if i.QuitDate:
                                 if i.QuitDate != i.RegistrationDate:
-                                    Seniority = round(
-                                        float(str((i.QuitDate - i.RegistrationDate)).split(' ')[0]) / 365, 1)
+                                    Seniority = calc_seniority(i.RegistrationDate, i.QuitDate)
                             else:
                                 Seniority = 0
                         Photolist = []
@@ -1386,16 +1398,12 @@ def PersonalInfo_edit(request):
                         if i.Status == "在職":
                             # print(type(datetime.datetime.now().date()),datetime.datetime.now().date(), type(i.RegistrationDate), i.RegistrationDate)
                             # print(type((datetime.datetime.now().date() - i.RegistrationDate)/365),(datetime.datetime.now().date() - i.RegistrationDate)/365)
-                            # print(str((datetime.datetime.now().date() - i.RegistrationDate)).split(' ')[0])
-                            Seniority = round(
-                                float(
-                                    str((datetime.datetime.now().date() - i.RegistrationDate)).split(' ')[0]) / 365,
-                                1)
+
+                            Seniority = calc_seniority(i.RegistrationDate)
                         else:
                             if i.QuitDate:
                                 if i.QuitDate != i.RegistrationDate:
-                                    Seniority = round(
-                                        float(str((i.QuitDate - i.RegistrationDate)).split(' ')[0]) / 365, 1)
+                                    Seniority = calc_seniority(i.RegistrationDate, i.QuitDate)
                             else:
                                 Seniority = 0
                         Photolist = []
@@ -1621,14 +1629,12 @@ def PersonalInfo_edit(request):
                         if i.Status == "在職":
                             # print(type(datetime.datetime.now().date()),datetime.datetime.now().date(), type(i.RegistrationDate), i.RegistrationDate)
                             # print(type((datetime.datetime.now().date() - i.RegistrationDate)/365),(datetime.datetime.now().date() - i.RegistrationDate)/365)
-                            # print(str((datetime.datetime.now().date() - i.RegistrationDate)).split(' ')[0])
-                            Seniority = round(float(
-                                str((datetime.datetime.now().date() - i.RegistrationDate)).split(' ')[0]) / 365, 1)
+
+                            Seniority = calc_seniority(i.RegistrationDate)
                         else:
                             if i.QuitDate:
                                 if i.QuitDate != i.RegistrationDate:
-                                    Seniority = round(
-                                        float(str((i.QuitDate - i.RegistrationDate)).split(' ')[0]) / 365, 1)
+                                    Seniority = calc_seniority(i.RegistrationDate, i.QuitDate)
                             else:
                                 Seniority = 0
                         Photolist = []
@@ -1671,16 +1677,12 @@ def PersonalInfo_edit(request):
                         if i.Status == "在職":
                             # print(type(datetime.datetime.now().date()),datetime.datetime.now().date(), type(i.RegistrationDate), i.RegistrationDate)
                             # print(type((datetime.datetime.now().date() - i.RegistrationDate)/365),(datetime.datetime.now().date() - i.RegistrationDate)/365)
-                            # print(str((datetime.datetime.now().date() - i.RegistrationDate)).split(' ')[0])
-                            Seniority = round(
-                                float(
-                                    str((datetime.datetime.now().date() - i.RegistrationDate)).split(' ')[0]) / 365,
-                                1)
+
+                            Seniority = calc_seniority(i.RegistrationDate)
                         else:
                             if i.QuitDate:
                                 if i.QuitDate != i.RegistrationDate:
-                                    Seniority = round(
-                                        float(str((i.QuitDate - i.RegistrationDate)).split(' ')[0]) / 365, 1)
+                                    Seniority = calc_seniority(i.RegistrationDate, i.QuitDate)
                             else:
                                 Seniority = 0
                         Photolist = []
@@ -1760,14 +1762,12 @@ def PersonalInfo_edit(request):
                             if i.Status == "在職":
                                 # print(type(datetime.datetime.now().date()),datetime.datetime.now().date(), type(i.RegistrationDate), i.RegistrationDate)
                                 # print(type((datetime.datetime.now().date() - i.RegistrationDate)/365),(datetime.datetime.now().date() - i.RegistrationDate)/365)
-                                # print(str((datetime.datetime.now().date() - i.RegistrationDate)).split(' ')[0])
-                                Seniority = round(float(
-                                    str((datetime.datetime.now().date() - i.RegistrationDate)).split(' ')[0]) / 365, 1)
+
+                                Seniority = calc_seniority(i.RegistrationDate)
                             else:
                                 if i.QuitDate:
                                     if i.QuitDate != i.RegistrationDate:
-                                        Seniority = round(
-                                            float(str((i.QuitDate - i.RegistrationDate)).split(' ')[0]) / 365, 1)
+                                        Seniority = calc_seniority(i.RegistrationDate, i.QuitDate)
                                 else:
                                     Seniority = 0
                             Photolist = []
@@ -1811,16 +1811,12 @@ def PersonalInfo_edit(request):
                             if i.Status == "在職":
                                 # print(type(datetime.datetime.now().date()),datetime.datetime.now().date(), type(i.RegistrationDate), i.RegistrationDate)
                                 # print(type((datetime.datetime.now().date() - i.RegistrationDate)/365),(datetime.datetime.now().date() - i.RegistrationDate)/365)
-                                # print(str((datetime.datetime.now().date() - i.RegistrationDate)).split(' ')[0])
-                                Seniority = round(
-                                    float(
-                                        str((datetime.datetime.now().date() - i.RegistrationDate)).split(' ')[0]) / 365,
-                                    1)
+
+                                Seniority = calc_seniority(i.RegistrationDate)
                             else:
                                 if i.QuitDate:
                                     if i.QuitDate != i.RegistrationDate:
-                                        Seniority = round(
-                                            float(str((i.QuitDate - i.RegistrationDate)).split(' ')[0]) / 365, 1)
+                                        Seniority = calc_seniority(i.RegistrationDate, i.QuitDate)
                                 else:
                                     Seniority = 0
                             Photolist = []
@@ -2309,14 +2305,12 @@ def PersonalInfo_edit(request):
                             if i.Status == "在職":
                                 # print(type(datetime.datetime.now().date()),datetime.datetime.now().date(), type(i.RegistrationDate), i.RegistrationDate)
                                 # print(type((datetime.datetime.now().date() - i.RegistrationDate)/365),(datetime.datetime.now().date() - i.RegistrationDate)/365)
-                                # print(str((datetime.datetime.now().date() - i.RegistrationDate)).split(' ')[0])
-                                Seniority = round(float(
-                                    str((datetime.datetime.now().date() - i.RegistrationDate)).split(' ')[0]) / 365, 1)
+
+                                Seniority = calc_seniority(i.RegistrationDate)
                             else:
                                 if i.QuitDate:
                                     if i.QuitDate != i.RegistrationDate:
-                                        Seniority = round(
-                                            float(str((i.QuitDate - i.RegistrationDate)).split(' ')[0]) / 365, 1)
+                                        Seniority = calc_seniority(i.RegistrationDate, i.QuitDate)
                                 else:
                                     Seniority = 0
                             Photolist = []
@@ -2360,16 +2354,12 @@ def PersonalInfo_edit(request):
                             if i.Status == "在職":
                                 # print(type(datetime.datetime.now().date()),datetime.datetime.now().date(), type(i.RegistrationDate), i.RegistrationDate)
                                 # print(type((datetime.datetime.now().date() - i.RegistrationDate)/365),(datetime.datetime.now().date() - i.RegistrationDate)/365)
-                                # print(str((datetime.datetime.now().date() - i.RegistrationDate)).split(' ')[0])
-                                Seniority = round(
-                                    float(
-                                        str((datetime.datetime.now().date() - i.RegistrationDate)).split(' ')[0]) / 365,
-                                    1)
+
+                                Seniority = calc_seniority(i.RegistrationDate)
                             else:
                                 if i.QuitDate:
                                     if i.QuitDate != i.RegistrationDate:
-                                        Seniority = round(
-                                            float(str((i.QuitDate - i.RegistrationDate)).split(' ')[0]) / 365, 1)
+                                        Seniority = calc_seniority(i.RegistrationDate, i.QuitDate)
                                 else:
                                     Seniority = 0
                             Photolist = []
@@ -5686,12 +5676,10 @@ def Summary2(request):
                     number20 = 0
                     for Per in PersonalInfo.objects.filter(Customer=j, Status="在職"):
                         # if Per.Status == "在職":
-                        Seniority = round(
-                            float(str((datetime.datetime.now().date() - Per.RegistrationDate)).split(' ')[0]) / 365,
-                            1)
+                        Seniority = calc_seniority(Per.RegistrationDate)
                         # else:
                         #     Seniority = round(
-                        #         float(str((Per.QuitDate - Per.RegistrationDate)).split(' ')[0]) / 365, 1)
+                        #         calc_seniority(Per.RegistrationDate, Per.QuitDate), 1)
                         if Seniority <= 0.25:
                             number025 += 1
                         elif Seniority > 0.25 and Seniority <= 1:
@@ -6529,12 +6517,10 @@ def Summary2(request):
                     number20 = 0
                     for Per in PersonalInfo.objects.filter(Customer=j, Status="在職"):
                         # if Per.Status == "在職":
-                        Seniority = round(
-                            float(str((datetime.datetime.now().date() - Per.RegistrationDate)).split(' ')[0]) / 365,
-                            1)
+                        Seniority = calc_seniority(Per.RegistrationDate)
                         # else:
                         #     Seniority = round(
-                        #         float(str((Per.QuitDate - Per.RegistrationDate)).split(' ')[0]) / 365, 1)
+                        #         calc_seniority(Per.RegistrationDate, Per.QuitDate), 1)
                         if Seniority <= 0.25:
                             number025 += 1
                         elif Seniority > 0.25 and Seniority <= 1:
@@ -7439,8 +7425,7 @@ def Summary3(request):
             # 离职人员信息
             if not YearSearch or YearSearch == YearNow:
                 for Per in PersonalInfo.objects.filter(Status="離職").order_by("-QuitDate"):
-                    Seniority = round(
-                        float(str((Per.QuitDate - Per.RegistrationDate)).split(' ')[0]) / 365, 1)
+                    Seniority = calc_seniority(Per.RegistrationDate, Per.QuitDate)
                     Positions_SearchYear = Per.QuitDate.strftime('%Y')
                     # print(Positions_SearchYear, Positions.objects.filter(Item=Per.PositionNow,
                     #                                                      Year=Positions_SearchYear))
@@ -7462,8 +7447,7 @@ def Summary3(request):
             else:
                 for Per in PersonalInfoHisByYear.objects.filter(Year=YearSearch, Status__in=["離職"]).order_by(
                         "-QuitDate"):
-                    Seniority = round(
-                        float(str((Per.QuitDate - Per.RegistrationDate)).split(' ')[0]) / 365, 1)
+                    Seniority = calc_seniority(Per.RegistrationDate, Per.QuitDate)
                     Positions_SearchYear = Per.QuitDate.strftime('%Y')
                     perinTable.append(
                         {"RegistrationDate": Per.RegistrationDate.strftime('%Y-%m-%d'), "Seniority": Seniority,
@@ -7598,11 +7582,10 @@ def Summary3(request):
                     for Per in PersonalInfo.objects.filter(PositionNow=j, Status__in=["離職"], ):
                         # if Per.Status == "在職":
                         # Seniority = round(
-                        #     float(str((datetime.datetime.now().date() - Per.RegistrationDate)).split(' ')[0]) / 365,
+                        #     calc_seniority(Per.RegistrationDate),
                         #     1)
                         # else:
-                        Seniority = round(
-                            float(str((Per.QuitDate - Per.RegistrationDate)).split(' ')[0]) / 365, 1)
+                        Seniority = calc_seniority(Per.RegistrationDate, Per.QuitDate)
                         if Seniority <= 0.25:
                             number025 += 1
                         elif Seniority > 0.25 and Seniority <= 1:
@@ -7692,11 +7675,10 @@ def Summary3(request):
                                                                     Status__in=["離職"], ):
                         # if Per.Status == "在職":
                         # Seniority = round(
-                        #     float(str((datetime.datetime.now().date() - Per.RegistrationDate)).split(' ')[0]) / 365,
+                        #     calc_seniority(Per.RegistrationDate),
                         #     1)
                         # else:
-                        Seniority = round(
-                            float(str((Per.QuitDate - Per.RegistrationDate)).split(' ')[0]) / 365, 1)
+                        Seniority = calc_seniority(Per.RegistrationDate, Per.QuitDate)
                         if Seniority <= 0.25:
                             number025 += 1
                         elif Seniority > 0.25 and Seniority <= 1:
@@ -7794,11 +7776,10 @@ def Summary3(request):
                     for Per in PersonalInfo.objects.filter(Customer=i, Status__in=["離職"], ):
                         # if Per.Status == "在職":
                         # Seniority = round(
-                        #     float(str((datetime.datetime.now().date() - Per.RegistrationDate)).split(' ')[0]) / 365,
+                        #     calc_seniority(Per.RegistrationDate),
                         #     1)
                         # else:
-                        Seniority = round(
-                            float(str((Per.QuitDate - Per.RegistrationDate)).split(' ')[0]) / 365, 1)
+                        Seniority = calc_seniority(Per.RegistrationDate, Per.QuitDate)
                         if Seniority <= 0.25:
                             number025 += 1
                         elif Seniority > 0.25 and Seniority <= 1:
@@ -7857,11 +7838,10 @@ def Summary3(request):
                     for Per in PersonalInfo.objects.filter(PositionNow=i, Status__in=["離職"], ):
                         # if Per.Status == "在職":
                         # Seniority = round(
-                        #     float(str((datetime.datetime.now().date() - Per.RegistrationDate)).split(' ')[0]) / 365,
+                        #     calc_seniority(Per.RegistrationDate),
                         #     1)
                         # else:
-                        Seniority = round(
-                            float(str((Per.QuitDate - Per.RegistrationDate)).split(' ')[0]) / 365, 1)
+                        Seniority = calc_seniority(Per.RegistrationDate, Per.QuitDate)
                         if Seniority <= 0.25:
                             number025 += 1
                         elif Seniority > 0.25 and Seniority <= 1:
@@ -7929,11 +7909,10 @@ def Summary3(request):
                     for Per in PersonalInfoHisByYear.objects.filter(Year=YearSearch, Customer=i, Status__in=["離職"], ):
                         # if Per.Status == "在職":
                         # Seniority = round(
-                        #     float(str((datetime.datetime.now().date() - Per.RegistrationDate)).split(' ')[0]) / 365,
+                        #     calc_seniority(Per.RegistrationDate),
                         #     1)
                         # else:
-                        Seniority = round(
-                            float(str((Per.QuitDate - Per.RegistrationDate)).split(' ')[0]) / 365, 1)
+                        Seniority = calc_seniority(Per.RegistrationDate, Per.QuitDate)
                         if Seniority <= 0.25:
                             number025 += 1
                         elif Seniority > 0.25 and Seniority <= 1:
@@ -7993,11 +7972,10 @@ def Summary3(request):
                                                                     Status__in=["離職"], ):
                         # if Per.Status == "在職":
                         # Seniority = round(
-                        #     float(str((datetime.datetime.now().date() - Per.RegistrationDate)).split(' ')[0]) / 365,
+                        #     calc_seniority(Per.RegistrationDate),
                         #     1)
                         # else:
-                        Seniority = round(
-                            float(str((Per.QuitDate - Per.RegistrationDate)).split(' ')[0]) / 365, 1)
+                        Seniority = calc_seniority(Per.RegistrationDate, Per.QuitDate)
                         if Seniority <= 0.25:
                             number025 += 1
                         elif Seniority > 0.25 and Seniority <= 1:
@@ -8477,8 +8455,7 @@ def Summary3(request):
             if not YearSearch or YearSearch == YearNow:
                 for Per in PersonalInfo.objects.filter(Status__in=["離職"], QuitDate__range=Search_Endperiod).order_by(
                         "-QuitDate"):
-                    Seniority = round(
-                        float(str((Per.QuitDate - Per.RegistrationDate)).split(' ')[0]) / 365, 1)
+                    Seniority = calc_seniority(Per.RegistrationDate, Per.QuitDate)
                     Positions_SearchYear = Per.QuitDate.strftime('%Y')
                     perinTable.append(
                         {"RegistrationDate": Per.RegistrationDate.strftime('%Y-%m-%d'), "Seniority": Seniority,
@@ -8499,8 +8476,7 @@ def Summary3(request):
             else:
                 for Per in PersonalInfoHisByYear.objects.filter(Year=YearSearch, Status__in=["離職"],
                                                                 QuitDate__range=Search_Endperiod).order_by("-QuitDate"):
-                    Seniority = round(
-                        float(str((Per.QuitDate - Per.RegistrationDate)).split(' ')[0]) / 365, 1)
+                    Seniority = calc_seniority(Per.RegistrationDate, Per.QuitDate)
                     Positions_SearchYear = Per.QuitDate.strftime('%Y')
                     perinTable.append(
                         {"RegistrationDate": Per.RegistrationDate.strftime('%Y-%m-%d'), "Seniority": Seniority,
@@ -8638,11 +8614,10 @@ def Summary3(request):
                     for Per in PersonalInfo.objects.filter(PositionNow=j, Status__in=["離職"], ):
                         # if Per.Status == "在職":
                         # Seniority = round(
-                        #     float(str((datetime.datetime.now().date() - Per.RegistrationDate)).split(' ')[0]) / 365,
+                        #     calc_seniority(Per.RegistrationDate),
                         #     1)
                         # else:
-                        Seniority = round(
-                            float(str((Per.QuitDate - Per.RegistrationDate)).split(' ')[0]) / 365, 1)
+                        Seniority = calc_seniority(Per.RegistrationDate, Per.QuitDate)
                         if Seniority <= 0.25:
                             number025 += 1
                         elif Seniority > 0.25 and Seniority <= 1:
@@ -8733,11 +8708,10 @@ def Summary3(request):
                                                                     Status__in=["離職"], ):
                         # if Per.Status == "在職":
                         # Seniority = round(
-                        #     float(str((datetime.datetime.now().date() - Per.RegistrationDate)).split(' ')[0]) / 365,
+                        #     calc_seniority(Per.RegistrationDate),
                         #     1)
                         # else:
-                        Seniority = round(
-                            float(str((Per.QuitDate - Per.RegistrationDate)).split(' ')[0]) / 365, 1)
+                        Seniority = calc_seniority(Per.RegistrationDate, Per.QuitDate)
                         if Seniority <= 0.25:
                             number025 += 1
                         elif Seniority > 0.25 and Seniority <= 1:
@@ -8835,11 +8809,10 @@ def Summary3(request):
                                                            QuitDate__range=Search_Endperiod):
                         # if Per.Status == "在職":
                         # Seniority = round(
-                        #     float(str((datetime.datetime.now().date() - Per.RegistrationDate)).split(' ')[0]) / 365,
+                        #     calc_seniority(Per.RegistrationDate),
                         #     1)
                         # else:
-                        Seniority = round(
-                            float(str((Per.QuitDate - Per.RegistrationDate)).split(' ')[0]) / 365, 1)
+                        Seniority = calc_seniority(Per.RegistrationDate, Per.QuitDate)
                         if Seniority <= 0.25:
                             number025 += 1
                         elif Seniority > 0.25 and Seniority <= 1:
@@ -8899,11 +8872,10 @@ def Summary3(request):
                                                            QuitDate__range=Search_Endperiod):
                         # if Per.Status == "在職":
                         # Seniority = round(
-                        #     float(str((datetime.datetime.now().date() - Per.RegistrationDate)).split(' ')[0]) / 365,
+                        #     calc_seniority(Per.RegistrationDate),
                         #     1)
                         # else:
-                        Seniority = round(
-                            float(str((Per.QuitDate - Per.RegistrationDate)).split(' ')[0]) / 365, 1)
+                        Seniority = calc_seniority(Per.RegistrationDate, Per.QuitDate)
                         if Seniority <= 0.25:
                             number025 += 1
                         elif Seniority > 0.25 and Seniority <= 1:
@@ -8972,11 +8944,10 @@ def Summary3(request):
                                                                     QuitDate__range=Search_Endperiod):
                         # if Per.Status == "在職":
                         # Seniority = round(
-                        #     float(str((datetime.datetime.now().date() - Per.RegistrationDate)).split(' ')[0]) / 365,
+                        #     calc_seniority(Per.RegistrationDate),
                         #     1)
                         # else:
-                        Seniority = round(
-                            float(str((Per.QuitDate - Per.RegistrationDate)).split(' ')[0]) / 365, 1)
+                        Seniority = calc_seniority(Per.RegistrationDate, Per.QuitDate)
                         if Seniority <= 0.25:
                             number025 += 1
                         elif Seniority > 0.25 and Seniority <= 1:
@@ -9036,11 +9007,10 @@ def Summary3(request):
                                                                     QuitDate__range=Search_Endperiod):
                         # if Per.Status == "在職":
                         # Seniority = round(
-                        #     float(str((datetime.datetime.now().date() - Per.RegistrationDate)).split(' ')[0]) / 365,
+                        #     calc_seniority(Per.RegistrationDate),
                         #     1)
                         # else:
-                        Seniority = round(
-                            float(str((Per.QuitDate - Per.RegistrationDate)).split(' ')[0]) / 365, 1)
+                        Seniority = calc_seniority(Per.RegistrationDate, Per.QuitDate)
                         if Seniority <= 0.25:
                             number025 += 1
                         elif Seniority > 0.25 and Seniority <= 1:
@@ -9579,11 +9549,10 @@ def Summary3(request):
                                                                QuitDate__range=Test_Endperiod):
                             # if Per.Status == "在職":
                             # Seniority = round(
-                            #     float(str((datetime.datetime.now().date() - Per.RegistrationDate)).split(' ')[0]) / 365,
+                            #     calc_seniority(Per.RegistrationDate),
                             #     1)
                             # else:
-                            Seniority = round(
-                                float(str((Per.QuitDate - Per.RegistrationDate)).split(' ')[0]) / 365, 1)
+                            Seniority = calc_seniority(Per.RegistrationDate, Per.QuitDate)
                             if Seniority <= 0.25:
                                 number025 += 1
                             elif Seniority > 0.25 and Seniority <= 1:
@@ -9678,11 +9647,10 @@ def Summary3(request):
                                                                         QuitDate__range=Test_Endperiod):
                             # if Per.Status == "在職":
                             # Seniority = round(
-                            #     float(str((datetime.datetime.now().date() - Per.RegistrationDate)).split(' ')[0]) / 365,
+                            #     calc_seniority(Per.RegistrationDate),
                             #     1)
                             # else:
-                            Seniority = round(
-                                float(str((Per.QuitDate - Per.RegistrationDate)).split(' ')[0]) / 365, 1)
+                            Seniority = calc_seniority(Per.RegistrationDate, Per.QuitDate)
                             if Seniority <= 0.25:
                                 number025 += 1
                             elif Seniority > 0.25 and Seniority <= 1:
