@@ -1903,7 +1903,7 @@ def PersonalInfo_edit(request):
                                     第"%s"條數據，報到日期不能爲空
                                                         """ % rownum
                             break
-                        if 'QuitDate' in modeldata.keys() and modeldata['Status'] != "轉部門":
+                        if 'QuitDate' in modeldata.keys() and modeldata['QuitDate'] and modeldata['Status'] != "轉部門":
                             # if 'Whereabouts' in modeldata.keys() and 'QuitReason' in modeldata.keys():
                             if 'Whereabouts' in modeldata.keys():
                                 startupload = 1
