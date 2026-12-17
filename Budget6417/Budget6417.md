@@ -114,8 +114,13 @@ Budget6417/
 - 本地分页（默认 100 行/页），后端只投递必要字段。
 
 **⑥ 费用比较**
-- 按 `BU + 客户 + 部门 + 月份` 汇总预算金额、实际金额、差異、执行率；BU 来自 `CustBU.customer`（明细侧用 `PCA` 匹配）。
-- 页面分 PCRD3 / APRD2 两个子 tab。
+- 主表：按 `BU + 客户 + 部门 + 月份` 汇总预算金额、实际金额、推估金额、差異、执行率；BU 来自 `CustBU.customer`（明细侧用 `PCA` 匹配），预算侧 `CUST` 先经 `CustAlias` 换算成明细侧 PCA。
+- **BU 月度比较**（按 Excel「費用比較1」口径，页面 PCRD3 / APRD2 / APDQA 三个 tab）：
+  - 上表 = BU 月度 4 项指标：`預算(A)` / `實際(B)` / `推估(C)` / `差異(D=B+C−A)`，12 个月一列；
+  - 下表 = 按「客戶 + 部門代碼」展开的 12 个月明细（客戶合計行 + 各部門代碼行），可切换口径 `預算` / `實際/推估` / `差異`；
+  - **推估只填「该月尚无实际发生」的月份**，已发生实际月份的推估置 0；
+  - **当月列名在两张表中都高亮**（主色文字 + 半透明蓝底 + 下划线）。
+- 接口：`GET /api/cost/?year=`（明细）、`GET /api/cost/?year=&bu=`（按客户汇总）、`GET /api/cost/bu-monthly/?year=&bu=`（BU 月度，对应費用比較1）。
 
 **⚙ 配置**（8 个子 tab，**仅 `admin` / `DQA_C38_Budget6417_admin` 可打开**）
 1. 预算编码规则（`CodeSeq`，只读展示已用流水）
@@ -272,7 +277,7 @@ erDiagram
 | 配置 | `/api/mat-rule/`、`/api/cust-alias/`、`/api/cust-bu/`、`/api/category-option/`、`/api/owner-map/` | — |
 | 机种 | `/api/machine/`（`GET sync_api`）、`/api/machine-phase/`、`/api/phase-change/` | — |
 | 比对 | `/api/compare/` | 只读聚合 |
-| 费用 | `/api/cost/` | 只读聚合 |
+| 费用 | `/api/cost/`（`?bu=` 按客户汇总）、`/api/cost/bu-monthly/`（BU 月度，費用比較1 口径） | 只读聚合 |
 | 配置变更 | `/api/config-log/` | 只读 |
 
 ### 6.3 独立 API

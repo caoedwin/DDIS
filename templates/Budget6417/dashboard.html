@@ -136,6 +136,19 @@
 .budget6417-dashboard .section-title { margin: 16px 0 8px 0; font-size: 15px; font-weight: bold; }
 .budget6417-dashboard .bu-section { margin-bottom: 24px; }
 
+/* ===== 费用比较 · BU 月度表（費用比較1 口径） ===== */
+.budget6417-dashboard .bu-sum-table { margin-bottom: 10px; }
+.budget6417-dashboard .bu-detail-bar { display: flex; align-items: center; gap: 10px; margin: 4px 0 8px; font-size: 12px; flex-wrap: wrap; }
+/* 当月列高亮：表头文字与底色（深浅主题通用，颜色走主色 + 半透明） */
+.budget6417-dashboard .el-table th.cur-month-head {
+  color: #409EFF !important;
+  background: rgba(64, 158, 255, 0.16) !important;
+  font-weight: 700;
+  box-shadow: inset 0 -2px 0 0 #409EFF;
+}
+.budget6417-dashboard .cur-month-head-text { color: #409EFF; font-weight: 600; }
+.budget6417-dashboard .bu-total-row { font-weight: 600; }
+
 /* ===== config.html ===== */
 .budget6417-dashboard .top-tip { background: rgba(230,162,60,0.1); border: 1px solid #E6A23C; border-radius: 6px; padding: 8px 12px; margin-bottom: 12px; font-size: 13px; }
 
@@ -1247,42 +1260,48 @@
 
       <!-- BU 汇总段 -->
       <el-card shadow="hover" v-loading="cost_buLoading" class="bu-section" style="margin-top:16px;">
-        <div slot="header" class="section-title" style="margin:0;">BU 汇总（PCRD3 / APRD2）</div>
+        <div slot="header" class="section-title" style="margin:0;">BU 月度费用比较（按「費用比較1」口径）
+          <div class="sub" style="font-weight:normal;font-size:12px;margin-top:4px;">BU 归属取自「配置 → 客户 BU 对应」，预算侧 CUST 先经「客户别名映射」换算成明细侧 PCA。上表为 BU 月度 4 项指标（預算 A / 實際 B / 推估 C / 差異 D=B+C−A），下表按「客戶 + 部門代碼」展开；<span class="cur-month-head-text">当月列名已高亮</span></div>
+        </div>
         <el-tabs v-model="cost_activeBU">
-          <el-tab-pane label="PCRD3" name="PCRD3">
-            <el-table :data="cost_buPCRD3" border stripe size="small">
-              <el-table-column label="客戶" prop="cust" width="120"></el-table-column>
-              <el-table-column label="預算金額" prop="budget_amount" width="130" align="right"></el-table-column>
-              <el-table-column label="實際金額" prop="actual_amount" width="130" align="right"></el-table-column>
-              <el-table-column label="差異" width="130" align="right">
+          <el-tab-pane v-for="bu in cost_buList" :key="bu" :label="bu" :name="bu">
+
+            <!-- ① BU 月度汇总：預算 / 實際 / 推估 / 差異 -->
+            <el-table :data="cost_buSummary" border size="small" class="bu-sum-table">
+              <el-table-column label="指標" prop="label" width="140" fixed></el-table-column>
+              <el-table-column v-for="m in cost_months" :key="'sum-' + m" :label="m + '月'" width="110" align="right"
+                               :label-class-name="m === cost_currentMonth ? 'cur-month-head' : ''">
                 <template slot-scope="scope">
-                  <span :class="cost_diffClass(cost_diff(scope.row.actual_amount, scope.row.budget_amount))">
-                    ¥[[ cost_fmt(cost_diff(scope.row.actual_amount, scope.row.budget_amount)) ]]
-                  </span>
-                </template>
-              </el-table-column>
-              <el-table-column label="執行率" width="100" align="right">
-                <template slot-scope="scope">
-                  [[ cost_rate(scope.row.actual_amount, scope.row.budget_amount) ]]%
+                  <span v-if="scope.row.key === 'diff'" :class="cost_diffClass(scope.row.values[m - 1])">[[ cost_fmt(scope.row.values[m - 1]) ]]</span>
+                  <span v-else :class="'cell-' + (scope.row.key === 'actual' ? 'actual' : (scope.row.key === 'estimate' ? 'estimate' : 'budget'))">[[ cost_fmt(scope.row.values[m - 1]) ]]</span>
                 </template>
               </el-table-column>
             </el-table>
-          </el-tab-pane>
-          <el-tab-pane label="APRD2" name="APRD2">
-            <el-table :data="cost_buAPRD2" border stripe size="small">
-              <el-table-column label="客戶" prop="cust" width="120"></el-table-column>
-              <el-table-column label="預算金額" prop="budget_amount" width="130" align="right"></el-table-column>
-              <el-table-column label="實際金額" prop="actual_amount" width="130" align="right"></el-table-column>
-              <el-table-column label="差異" width="130" align="right">
+
+            <!-- ② 客戶 × 部門代碼 明细（12 个月） -->
+            <div class="bu-detail-bar">
+              <span>明细口径：</span>
+              <el-radio-group v-model="cost_buMetric" size="mini">
+                <el-radio-button label="budget">預算</el-radio-button>
+                <el-radio-button label="combined">實際 / 推估</el-radio-button>
+                <el-radio-button label="diff">差異 (D=B+C−A)</el-radio-button>
+              </el-radio-group>
+              <span class="sub">推估仅填「该月尚无实际发生」的月份</span>
+            </div>
+            <el-table :data="cost_buRows" border stripe size="small" height="420" :row-class-name="cost_buRowClass" empty-text="该 BU 暂无数据">
+              <el-table-column label="客戶" prop="cust" width="120" fixed></el-table-column>
+              <el-table-column label="部門代碼" width="140" fixed>
                 <template slot-scope="scope">
-                  <span :class="cost_diffClass(cost_diff(scope.row.actual_amount, scope.row.budget_amount))">
-                    ¥[[ cost_fmt(cost_diff(scope.row.actual_amount, scope.row.budget_amount)) ]]
-                  </span>
+                  <strong v-if="scope.row.level === 1">合計</strong>
+                  <span v-else>[[ scope.row.dept ]]</span>
                 </template>
               </el-table-column>
-              <el-table-column label="執行率" width="100" align="right">
+              <el-table-column v-for="m in cost_months" :key="'det-' + m" :label="m + '月'" width="110" align="right"
+                               :label-class-name="m === cost_currentMonth ? 'cur-month-head' : ''">
                 <template slot-scope="scope">
-                  [[ cost_rate(scope.row.actual_amount, scope.row.budget_amount) ]]%
+                  <span :class="cost_buMetric === 'diff' ? cost_diffClass(scope.row[cost_buMetric][m - 1]) : ''">
+                    [[ cost_fmt(scope.row[cost_buMetric][m - 1]) ]]
+                  </span>
                 </template>
               </el-table-column>
             </el-table>
@@ -1896,8 +1915,12 @@ new Vue({
       cost_loading: false,
       cost_buLoading: false,
       costList: [],
-      cost_buPCRD3: [],
-      cost_buAPRD2: [],
+      cost_buList: ['PCRD3', 'APRD2', 'APDQA'],
+      cost_buSummary: [],
+      cost_buRows: [],
+      cost_buMetric: 'budget',
+      cost_months: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      cost_currentMonth: now.getMonth() + 1,
       cost_activeBU: 'PCRD3',
 
       /* ===== Tab 6: 配置 (config) ===== */
@@ -1971,6 +1994,7 @@ new Vue({
   watch: {
     activeTab: function(tab) { this.onTabChange(tab); },
     config_activeTab: function(tab) { this.config_fetchTab(tab); },
+    cost_activeBU: function(bu) { this.cost_fetchBU(bu); },
   },
 
   methods: {
@@ -2838,15 +2862,33 @@ new Vue({
         .catch(function(err) { ElementUI.Message.error((err.response && err.response.data && err.response.data.error) || '获取费用比较失败'); })
         .finally(function() { vm.cost_loading = false; });
 
+      this.cost_fetchBU(this.cost_activeBU);
+    },
+    /* BU 月度明细（对应 Excel「費用比較1」）：4 项指标 + 客戶×部門 12 个月 */
+    cost_fetchBU: function(bu) {
+      var vm = this;
       this.cost_buLoading = true;
-      axios.get('/Budget6417/api/cost/', { params: { year: this.cost_year, bu: 'PCRD3' } })
-        .then(function(res) { vm.cost_buPCRD3 = pickRows(res.data); })
-        .catch(function() {})
+      axios.get('/Budget6417/api/cost/bu-monthly/', { params: { year: this.cost_year, bu: bu } })
+        .then(function(res) {
+          var d = res.data || {};
+          if (d.error) {
+            ElementUI.Message.error(d.error);
+            vm.cost_buSummary = [];
+            vm.cost_buRows = [];
+            return;
+          }
+          vm.cost_buSummary = d.summary || [];
+          vm.cost_buRows = d.rows || [];
+        })
+        .catch(function(err) {
+          ElementUI.Message.error((err.response && err.response.data && err.response.data.error) || '获取 BU 月度数据失败');
+          vm.cost_buSummary = [];
+          vm.cost_buRows = [];
+        })
         .finally(function() { vm.cost_buLoading = false; });
-
-      axios.get('/Budget6417/api/cost/', { params: { year: this.cost_year, bu: 'APRD2' } })
-        .then(function(res) { vm.cost_buAPRD2 = pickRows(res.data); })
-        .catch(function() {});
+    },
+    cost_buRowClass: function(p) {
+      return p.row.level === 1 ? 'bu-total-row' : '';
     },
     cost_exportData: function() {
       ElementUI.Message.info('导出接口可扩展为 /Budget6417/api/cost/export/');

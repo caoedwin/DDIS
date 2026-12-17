@@ -1862,21 +1862,184 @@ class CostViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [AllowAny]
 
     def list(self, request, *args, **kwargs):
+        """费用比较
+
+        GET /api/cost/?year=2026           → 明细级（BU + 客户 + 部门 + 月份）
+        GET /api/cost/?year=2026&bu=PCRD3  → 该 BU 下按客户汇总（预算 / 实际 / 差异 / 执行率）
+        """
         try:
             year = int(request.query_params.get('year', timezone.now().year))
-            month = request.query_params.get('month', None)
-            budgets = Budget.objects.filter(year=year, deleted=False)
-            BudgetOut.objects.filter(year=year)
+            bu = (request.query_params.get('bu') or '').strip()
+
+            budgets = list(Budget.objects.filter(year=year, deleted=False))
+            budgets += list(BudgetOut.objects.filter(year=year))   # 预算外同样纳入
+
             act_args = {'year': year}
+            month = request.query_params.get('month', None)
             if month:
                 act_args['month'] = int(month)
-            actuals = ActualRow.objects.filter(**act_args)
-            estimates = EstimateRow.objects.filter(version__year=year)
+            actuals = ActualRow.objects.filter(**act_args).values(
+                'pca', 'cost_ctr', 'month', 'qty', 'amount_cny', 'budget_no')
+            estimates = (EstimateRow.objects.filter(version__year=year)
+                         .order_by('version__version')
+                         .values('budget_no', 'month', 'est_qty'))
             cust_bu_list = list(CustBU.objects.filter(since_year__lte=year).values())
-            rows = build_cost_compare(budgets, actuals, estimates, cust_bu_list)
+            alias_list = list(CustAlias.objects.filter(since_year__lte=year).values())
+
+            rows = build_cost_compare(budgets, actuals, estimates, cust_bu_list, alias_list)
+
+            # BU 汇总：该 BU 下按客户汇总
+            if bu:
+                agg = {}
+                for r in rows:
+                    if r['bu'] != bu:
+                        continue
+                    slot = agg.setdefault(r['cust'], {'cust': r['cust'],
+                                                      'budget_amount': 0.0,
+                                                      'actual_amount': 0.0,
+                                                      'estimate_amount': 0.0})
+                    slot['budget_amount'] += r['budget_amount']
+                    slot['actual_amount'] += r['actual_amount']
+                    slot['estimate_amount'] += r['est_amount']
+                out = []
+                for c, s in agg.items():
+                    s['budget_amount'] = round(s['budget_amount'], 2)
+                    s['actual_amount'] = round(s['actual_amount'], 2)
+                    s['estimate_amount'] = round(s['estimate_amount'], 2)
+                    s['diff_amount'] = round(s['actual_amount'] - s['budget_amount'], 2)
+                    s['execution_rate'] = (round(s['actual_amount'] / s['budget_amount'], 4)
+                                           if s['budget_amount'] else 0)
+                    out.append(s)
+                out.sort(key=lambda x: -x['budget_amount'])
+                return Response({'ok': True, 'year': year, 'bu': bu, 'rows': out})
+
             return Response({'ok': True, 'year': year, 'rows': rows})
         except Exception as e:
             logger.exception('CostViewSet.list fail')
+            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    @action(detail=False, methods=['get'], url_path='bu-monthly')
+    def bu_monthly(self, request):
+        """BU 月度费用比较（对应 Excel「費用比較1」布局）
+
+        GET /api/cost/bu-monthly/?year=2026&bu=PCRD3
+
+        返回：
+          months  : [1..12]
+          summary : 預算(A) / 實際(B) / 推估(C) / 差異(D=B+C-A)，各 12 个月金额
+          rows    : BU 下按「客戶 + 部門」展开，每行 12 个月的 budget / actual / estimate / combined / diff
+                    （客戶合计行的 dept 为空；推估只填「该月尚无实际发生」的月份）
+        """
+        try:
+            year = int(request.query_params.get('year') or timezone.now().year)
+            bu = (request.query_params.get('bu') or '').strip()
+
+            budgets = list(Budget.objects.filter(year=year, deleted=False))
+            budgets += list(BudgetOut.objects.filter(year=year))
+            actuals = ActualRow.objects.filter(year=year).values(
+                'pca', 'cost_ctr', 'month', 'qty', 'amount_cny', 'budget_no')
+            estimates = (EstimateRow.objects.filter(version__year=year)
+                         .order_by('version__version')
+                         .values('budget_no', 'month', 'est_qty'))
+            cust_bu_list = list(CustBU.objects.filter(since_year__lte=year).values())
+            alias_list = list(CustAlias.objects.filter(since_year__lte=year).values())
+
+            rows = build_cost_compare(budgets, actuals, estimates, cust_bu_list, alias_list)
+            if bu:
+                rows = [r for r in rows if r['bu'] == bu]
+
+            # 标准客户 → 明细侧 PCA（附件里客户用 C38AIO / A08NB 这种写法）
+            pca_by_std = {}
+            for al in alias_list:
+                std = al.get('std_cust') or al.get('budget_cust') or ''
+                if std and al.get('actual_pca'):
+                    pca_by_std.setdefault(std, al['actual_pca'])
+
+            def _blank():
+                return {'budget': [0.0] * 12, 'actual': [0.0] * 12,
+                        'estimate': [0.0] * 12, 'has_actual': [False] * 12}
+
+            cells = {}
+
+            def _cell(cust, dept):
+                key = (cust, dept)
+                if key not in cells:
+                    d = _blank()
+                    d['cust'] = cust
+                    d['dept'] = dept
+                    cells[key] = d
+                return cells[key]
+
+            for r in rows:
+                idx = int(r['month'] or 0) - 1
+                if idx < 0 or idx > 11:
+                    continue
+                cust = pca_by_std.get(r['cust'], r['cust'])
+                dept = r.get('dept') or ''
+                for c in (_cell(cust, dept), _cell(cust, '')):
+                    c['budget'][idx] += r['budget_amount']
+                    c['actual'][idx] += r['actual_amount']
+                    c['estimate'][idx] += r['est_amount']
+                    if r.get('has_actual'):
+                        c['has_actual'][idx] = True
+
+            # 汇总：只取「客戶合计行」避免重复累加
+            total = _blank()
+            for (cust, dept), c in cells.items():
+                if dept:
+                    continue
+                for i in range(12):
+                    total['budget'][i] += c['budget'][i]
+                    total['actual'][i] += c['actual'][i]
+                    if c['has_actual'][i]:
+                        total['has_actual'][i] = True
+                    else:
+                        total['estimate'][i] += c['estimate'][i]
+
+            def _finish(c):
+                """实际已发生的月份不再显示推估；combined = 实际在则取实际，否则取推估"""
+                est, combined, diff = [], [], []
+                for i in range(12):
+                    if c['has_actual'][i]:
+                        est.append(0.0)
+                        combined.append(round(c['actual'][i], 2))
+                    else:
+                        est.append(round(c['estimate'][i], 2))
+                        combined.append(round(c['estimate'][i], 2))
+                    diff.append(round(c['actual'][i] + est[i] - c['budget'][i], 2))
+                return {
+                    'cust': c.get('cust', ''), 'dept': c.get('dept', ''),
+                    'level': 1 if not c.get('dept') else 2,
+                    'budget': [round(x, 2) for x in c['budget']],
+                    'actual': [round(x, 2) for x in c['actual']],
+                    'estimate': est,
+                    'combined': combined,
+                    'diff': diff,
+                }
+
+            detail = []
+            order = {}
+            for i, cb in enumerate(cust_bu_list):
+                if cb.get('bu') == bu:
+                    order[cb.get('customer')] = i
+            for (cust, dept), c in cells.items():
+                detail.append((order.get(cust, 999), cust, 1 if not dept else 2, dept, _finish(c)))
+            detail.sort(key=lambda x: (x[0], x[1], x[2], x[3]))
+
+            summary = _finish(total)
+            return Response({
+                'ok': True, 'year': year, 'bu': bu,
+                'months': list(range(1, 13)),
+                'summary': [
+                    {'key': 'budget', 'label': '預算(A)', 'values': summary['budget']},
+                    {'key': 'actual', 'label': '實際(B)', 'values': summary['actual']},
+                    {'key': 'estimate', 'label': '推估(C)', 'values': summary['estimate']},
+                    {'key': 'diff', 'label': '差異(D=B+C-A)', 'values': summary['diff']},
+                ],
+                'rows': [x[4] for x in detail],
+            })
+        except Exception as e:
+            logger.exception('CostViewSet.bu_monthly fail')
             return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -2531,14 +2694,17 @@ def build_compare_rows(budget_qs, actual_qs, estimate_qs=None, year=None):
     return rows
 
 
-def build_cost_compare(budget_qs, actual_qs, estimate_qs, cust_bu_list):
+def build_cost_compare(budget_qs, actual_qs, estimate_qs, cust_bu_list, cust_alias_list=None):
     """
-    输出④：费用比较（按 BU / 客户 / 部门 汇总）
-    cust_bu_list: CustBU QuerySet 或 list
+    输出④：费用比较（按 BU / 客户 / 部门 / 月份 汇总）
+
+    cust_bu_list    : CustBU（customer → BU）
+    cust_alias_list : CustAlias（预算侧 CUST ↔ 明细侧 PCA），用于把两侧客户统一成同一口径，
+                      否则预算的 CUST（如 T88）与明细的 PCA（如 T88AIO）永远落在不同行。
     """
     try:
         rows = []
-        # BU 映射 dict
+        # BU 映射（按明细侧客户/ PCA 建）
         bu_map = {}
         for cb in cust_bu_list:
             if hasattr(cb, 'customer'):
@@ -2546,40 +2712,91 @@ def build_cost_compare(budget_qs, actual_qs, estimate_qs, cust_bu_list):
             elif isinstance(cb, dict):
                 bu_map[cb.get('customer', '')] = cb.get('bu', '')
 
-        # 按 BU + 客户 + 部门 + 月份 聚合
+        # 客户标准化：明细侧 PCA、预算侧 CUST → 统一标准客户码
+        std_by_pca, std_by_cust, pca_by_cust = {}, {}, {}
+        for al in (cust_alias_list or []):
+            if hasattr(al, 'actual_pca'):
+                pca, bcust, std = al.actual_pca, al.budget_cust, (al.std_cust or al.budget_cust)
+            else:
+                pca, bcust, std = al.get('actual_pca', ''), al.get('budget_cust', ''), (
+                        al.get('std_cust') or al.get('budget_cust', ''))
+            if pca:
+                std_by_pca[pca] = std or pca
+            if bcust:
+                std_by_cust[bcust] = std or bcust
+                if pca:
+                    pca_by_cust[bcust] = pca
+
+        def bu_of(cust, is_actual):
+            """客户 → BU：明细侧直接查；预算侧先按别名换成明细侧客户（PCA）再查"""
+            if is_actual and cust in bu_map:
+                return bu_map[cust]
+            pca = pca_by_cust.get(cust)
+            if pca and pca in bu_map:
+                return bu_map[pca]
+            return bu_map.get(cust, '未分类')
+
+        def new_slot():
+            return {'budget_qty': 0.0, 'budget_amount': 0.0,
+                    'actual_qty': 0.0, 'actual_amount': 0.0,
+                    'est_qty': 0.0, 'est_amount': 0.0,
+                    'has_actual': False}
+
         agg = {}
 
-        # 预算
         month_qty_fields = [
             'jan_qty', 'feb_qty', 'mar_qty', 'apr_qty', 'may_qty', 'jun_qty',
             'jul_qty', 'aug_qty', 'sep_qty', 'oct_qty', 'nov_qty', 'dec_qty',
         ]
+        # 预算编号 → (BU, 标准客户, 部门, 单价)：推估按编号回填到同一分组
+        info_by_no = {}
+
         for b in budget_qs:
-            bu = bu_map.get(b.cust, '未分类')
+            std = std_by_cust.get(b.cust, b.cust)
+            bu = bu_of(b.cust, False)
+            price = float(b.price or 0)
+            info_by_no[b.no] = (bu, std, b.dept or '', price)
             for mi, fld in enumerate(month_qty_fields, start=1):
                 qty = float(getattr(b, fld) or 0)
                 if qty == 0:
                     continue
-                amount = qty * float(b.price or 0)
-                key = (bu, b.cust, b.dept, mi)
-                slot = agg.setdefault(key, {'budget_qty': 0, 'budget_amount': 0,
-                                             'actual_qty': 0, 'actual_amount': 0,
-                                             'est_qty': 0, 'est_amount': 0})
+                key = (bu, std, b.dept, mi)
+                slot = agg.setdefault(key, new_slot())
                 slot['budget_qty'] += qty
-                slot['budget_amount'] += amount
+                slot['budget_amount'] += qty * price
 
-        # 实际
+        # 实际：PCA → 标准客户；未配置 BU 时回退到所挂预算编号所属客户
         for a in actual_qs:
-            bu = bu_map.get(a.pca, bu_map.get(a.budget_no and '', '未分类'))
-            # 回退到 cost_ctr 查不到时用 PCA
+            pca = _fv(a, 'pca', '') or ''
+            std = std_by_pca.get(pca, pca)
+            bu = bu_of(pca, True)
             if bu == '未分类':
-                bu = bu_map.get(a.pca, '未分类')
-            key = (bu, a.pca, a.cost_ctr, a.month)
-            slot = agg.setdefault(key, {'budget_qty': 0, 'budget_amount': 0,
-                                         'actual_qty': 0, 'actual_amount': 0,
-                                         'est_qty': 0, 'est_amount': 0})
-            slot['actual_qty'] += float(a.qty or 0)
-            slot['actual_amount'] += float(a.amount_cny or 0)
+                bno = (_fv(a, 'budget_no', '') or '').strip()
+                if bno and bno in info_by_no:
+                    bu = info_by_no[bno][0]
+                    std = info_by_no[bno][1] or std
+            key = (bu, std, _fv(a, 'cost_ctr', '') or '', _fv(a, 'month', 0))
+            slot = agg.setdefault(key, new_slot())
+            slot['actual_qty'] += float(_fv(a, 'qty', 0) or 0)
+            slot['actual_amount'] += float(_fv(a, 'amount_cny', 0) or 0)
+            slot['has_actual'] = True
+
+        # 推估：同一 (预算编号, 月份) 只取最新版本（按 version 升序写入，后者覆盖），
+        # 否则 12 个版本会被重复累加，金额虚高十几倍
+        est_cells = {}
+        for r in (estimate_qs or []):
+            bno = r['budget_no'] if isinstance(r, dict) else r.budget_no
+            month = r['month'] if isinstance(r, dict) else r.month
+            qty = float((r['est_qty'] if isinstance(r, dict) else r.est_qty) or 0)
+            est_cells[(bno, month)] = qty
+        for (bno, month), qty in est_cells.items():
+            info = info_by_no.get(bno)
+            if not info:
+                continue
+            bu, std, dept, price = info
+            slot = agg.setdefault((bu, std, dept, month), new_slot())
+            slot['est_qty'] += qty
+            slot['est_amount'] += qty * price
 
         for (bu, cust, dept, month), vals in agg.items():
             vals['bu'] = bu
@@ -2590,10 +2807,13 @@ def build_cost_compare(budget_qs, actual_qs, estimate_qs, cust_bu_list):
             vals['execution_rate'] = round(
                 vals['actual_amount'] / vals['budget_amount'], 4
             ) if vals['budget_amount'] else 0
-            vals['budget_qty'] = round(vals['budget_qty'], 4)
-            vals['actual_qty'] = round(vals['actual_qty'], 4)
-            vals['budget_amount'] = round(vals['budget_amount'], 2)
-            vals['actual_amount'] = round(vals['actual_amount'], 2)
+            for k in ('budget_qty', 'actual_qty', 'est_qty'):
+                vals[k] = round(vals[k], 4)
+            for k in ('budget_amount', 'actual_amount', 'est_amount'):
+                vals[k] = round(vals[k], 2)
+            # 前端列名对齐：推估列读 estimate_qty / estimate_amount
+            vals['estimate_qty'] = vals['est_qty']
+            vals['estimate_amount'] = vals['est_amount']
             rows.append(vals)
 
         rows.sort(key=lambda r: (r['bu'], r['dept'], r['month']))
