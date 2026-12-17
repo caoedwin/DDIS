@@ -25,7 +25,7 @@ from django.utils import timezone
 from rest_framework import viewsets, status
 from rest_framework.response import Response
 from rest_framework.decorators import action
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, BasePermission
 
 from openpyxl import load_workbook
 
@@ -105,6 +105,24 @@ def _parse_owner_accounts(raw):
     return set()
 
 
+class ConfigAdminPermission(BasePermission):
+    """配置相关接口：仅 admin / DQA_C38_Budget6417_admin 角色可访问"""
+
+    def has_permission(self, request, view):
+        if not request.session.get('is_login', None):
+            return False
+        return _can_manage_budget(request)
+
+
+class ConfigAdminWritePermission(ConfigAdminPermission):
+    """读取放开（预算 / 比对页的下拉数据源），写入仍限管理员角色"""
+
+    def has_permission(self, request, view):
+        if request.method in ('GET', 'HEAD', 'OPTIONS'):
+            return bool(request.session.get('is_login', None))
+        return super().has_permission(request, view)
+
+
 def index(request):
     if not request.session.get('is_login', None):
         return redirect('/login/')
@@ -122,6 +140,8 @@ def index(request):
 def config_import(request):
     if not request.session.get('is_login', None):
         return JsonResponse({'ok': False, 'error': '未登录'}, status=401)
+    if not _can_manage_budget(request):
+        return JsonResponse({'ok': False, 'error': '仅管理员可导入配置'}, status=403)
 
     if request.method != 'POST':
         return JsonResponse({'ok': False, 'error': '仅支持 POST 上传'}, status=405)
@@ -146,6 +166,8 @@ def config_import(request):
 def config_template_download(request):
     if not request.session.get('is_login', None):
         return redirect('/login/')
+    if not _can_manage_budget(request):
+        return redirect('/Budget6417/')
     from io import BytesIO
     from .config_io import generate_template
     buf = BytesIO()
@@ -218,6 +240,8 @@ def actual_template_download(request):
 def config_readiness(request):
     if not request.session.get('is_login', None):
         return JsonResponse({'error': '未登录'}, status=401)
+    if not _can_manage_budget(request):
+        return JsonResponse({'error': '仅管理员可查看配置就绪检查'}, status=403)
 
     from .models import MatRule, CustAlias, CustBU, Machine, MachinePhase
 
@@ -599,10 +623,12 @@ def cost_page(request):
 
 
 def config_page(request):
-    """配置页"""
+    """配置页（仅 admin / DQA_C38_Budget6417_admin 可打开）"""
     ok, resp = _login_check(request)
     if not ok:
         return resp
+    if not _can_manage_budget(request):
+        return redirect('/Budget6417/')
     year, years = _year_context(request)
     context = {
         'current_year': year,
@@ -1584,7 +1610,7 @@ class MatRuleViewSet(viewsets.ModelViewSet):
     """物料分类规则 CRUD — save() 时强制 mg = mg_of(mt)（model 层已处理）"""
     queryset = MatRule.objects.all().order_by('priority')
     serializer_class = MatRuleSerializer
-    permission_classes = [AllowAny]
+    permission_classes = [ConfigAdminPermission]
 
     def create(self, request, *args, **kwargs):
         try:
@@ -1617,21 +1643,21 @@ class CustAliasViewSet(viewsets.ModelViewSet):
     """客户别名 CRUD"""
     queryset = CustAlias.objects.all().order_by('-since_year')
     serializer_class = CustAliasSerializer
-    permission_classes = [AllowAny]
+    permission_classes = [ConfigAdminPermission]
 
 
 class CategoryOptionViewSet(viewsets.ModelViewSet):
     """Category 类别维护 CRUD"""
     queryset = CategoryOption.objects.all().order_by('sort', 'code')
     serializer_class = CategoryOptionSerializer
-    permission_classes = [AllowAny]
+    permission_classes = [ConfigAdminPermission]
 
 
 class CustBUViewSet(viewsets.ModelViewSet):
     """客户 BU 对应 CRUD"""
     queryset = CustBU.objects.all().order_by('bu', 'customer')
     serializer_class = CustBUSerializer
-    permission_classes = [AllowAny]
+    permission_classes = [ConfigAdminPermission]
 
 
 class OwnerMapViewSet(viewsets.ModelViewSet):
@@ -1642,7 +1668,7 @@ class OwnerMapViewSet(viewsets.ModelViewSet):
     """
     queryset = OwnerMap.objects.all().order_by('username')
     serializer_class = OwnerMapSerializer
-    permission_classes = [AllowAny]
+    permission_classes = [ConfigAdminWritePermission]
 
     def list(self, request, *args, **kwargs):
         if OwnerMap.objects.exists():
@@ -1666,7 +1692,7 @@ class MachineViewSet(viewsets.ModelViewSet):
     """机种主档 CRUD"""
     queryset = Machine.objects.all().order_by('-updated_at')
     serializer_class = MachineSerializer
-    permission_classes = [AllowAny]
+    permission_classes = [ConfigAdminWritePermission]
 
     @action(detail=False, methods=['get'], url_path='sync_api')
     def sync_api(self, request):
@@ -1678,7 +1704,7 @@ class MachinePhaseViewSet(viewsets.ModelViewSet):
     """机种 Phase CRUD"""
     queryset = MachinePhase.objects.all().order_by('month')
     serializer_class = MachinePhaseSerializer
-    permission_classes = [AllowAny]
+    permission_classes = [ConfigAdminPermission]
 
 
 class PhaseChangeLogViewSet(viewsets.ReadOnlyModelViewSet):

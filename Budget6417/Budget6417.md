@@ -50,7 +50,7 @@ Budget6417/
 | ④ | 月度推估 | tab=estimate | `Budget`/`BudgetOut`、`EstimateVersion`、`EstimateRow` | 即时保存推估数量 / 取消标记 |
 | ⑤ | 执行比对表 | tab=compare | `Budget`、`BudgetOut`、`ActualRow`、`EstimateRow`、`Machine`、`MatRule`、`CompareNote` | 保存差异原因等人工列 |
 | ⑥ | 费用比较 | tab=cost（PCRD3 / APRD2 两个子 tab） | `Budget`/`BudgetOut`、`ActualRow`、`EstimateRow`、`CustBU` | 只读 |
-| ⚙ | 配置 | tab=config（8 个子 tab） | `CodeSeq`、`MatRule`、`CustAlias`、`CustBU`、`Machine`、`MachinePhase`、`CategoryOption`、`Departments`、`ConfigLog` | CRUD + Excel 导入 + 提交机种同步 |
+| ⚙ | 配置 | tab=config（**仅管理员角色可见**） | `CodeSeq`、`MatRule`、`CustAlias`、`CustBU`、`Machine`、`MachinePhase`、`CategoryOption`、`Departments`、`ConfigLog` | CRUD + Excel 导入 + 提交机种同步 |
 
 ### 2.1 页面运行逻辑要点
 
@@ -75,6 +75,32 @@ Budget6417/
 - 已挂接判定：该分组所有明细的 `budget_no` **唯一**才算已挂接；出现多个编号时显示为空（冲突），更新人取组内 `owner_assign`，更新时间取 `Max(assign_at)`。
 - 权限：`admin` / `DQA_C38_Budget6417_admin`，或该专案（按预算编号、回退 ProjectCode）的预算负责人。
 - 默认显示当年全部月份，并在标题下展示各月行数。
+- 页面另有可展开的「聚合字段与月度明细 22 列表头对应关系」说明（见 2.2）。
+
+#### 2.2 聚合维度与月度明细 22 列的对应关系
+
+聚合对象是 `ActualRow` 的每一行，8 个维度中**有 2 个是派生字段**：
+
+| 聚合维度 | 来自哪一列 | 取值方式 |
+|---|---|---|
+| 年度 / 月份 | `Post date` | 从过账日期拆出 `year` / `month` |
+| 類別 | `G/L Acct` | `6417T` → 領用、`6417RC` → 退還 |
+| ProjectCode | `Order` | 直接取（字段 `order`） |
+| 實際部門代碼 | `Cost Ctr` | 直接取（字段 `cost_ctr`） |
+| CUST | `PCA` | 直接取（字段 `pca`） |
+| Matrial_Type | **派生** | 按 `MatRule` 匹配 `Location` / `Material Description` / `Material` / `Item text` |
+| Material_Group | **派生** | 由 `Matrial_Type` 经 `mg_of()` 唯一映射，不手输 |
+
+22 列中其余列的去向：
+
+| 用途 | 列 |
+|---|---|
+| 度量（聚合求和） | `Qty`、`Amount(CNY)`；`Amount(USD)` 只存库不参与聚合 |
+| 去重键 | `Mat.Doc` + `Line`（唯一约束），同时用于统计「明细行数」 |
+| 规则匹配输入（不直接展示） | `Location`、`Material`、`Material Description`、`Item text` |
+| 明细属性（不参与聚合） | `Plnt`、`新Plnt`、`Mvt`、`Header text`、`Reference`、`Standard`、`ZBW2`、`費用屬性` |
+
+因此该页一行 = 「8 个维度取值完全相同的明细行」归为一组，输出 数量合计 / 金额合计(CNY) / 明细行数 / 更新时间；本页行数（聚合组数）远小于明细条数。任一维度变化（跨月过账、部门不同，或物料规则改动导致 MT 变化）都会让同一批明细落到另一组，进而影响已挂接编号的识别。
 
 **④ 月度推估**
 - **一行 = 預算編號 + 有預算數量的月份**（同一编号在 4/6/8 月有数就拆 3 行）；全年 12 个月数量都为 0 的编号不出行。
@@ -91,7 +117,7 @@ Budget6417/
 - 按 `BU + 客户 + 部门 + 月份` 汇总预算金额、实际金额、差異、执行率；BU 来自 `CustBU.customer`（明细侧用 `PCA` 匹配）。
 - 页面分 PCRD3 / APRD2 两个子 tab。
 
-**⚙ 配置**（8 个子 tab）
+**⚙ 配置**（8 个子 tab，**仅 `admin` / `DQA_C38_Budget6417_admin` 可打开**）
 1. 预算编码规则（`CodeSeq`，只读展示已用流水）
 2. 物料分类规则（`MatRule`，22 条，优先级匹配 MT → MG；支持 Excel 导入）
 3. 客户别名映射（`CustAlias`，预算侧 CUST ↔ 明细侧 PCA）
@@ -272,7 +298,10 @@ erDiagram
 | 實際月度執行 挂接预算编号 | 管理员角色，或该专案预算负责人（`owners` 账号） |
 | 月度推估 填写 | 管理员角色，或该专案预算负责人（未维护负责人则仅管理员） |
 | 清空当年明细 | 仅 `admin` |
-| 比对说明保存 / 配置维护 | 登录用户（后端未做角色细分，依赖 RBAC 前缀权限） |
+| **配置页 / 配置导入 / 模板下载 / 就绪检查** | **仅 `admin` / `DQA_C38_Budget6417_admin`**：`config_page` 无权限时 302 回 dashboard，`config_import`、`config_readiness` 返回 403，前端「⚙ 配置」tab 用 `v-if="canManage"` 隐藏 |
+| 配置 CRUD（材质规则 / 客户别名 / 客户 BU / Category / 机种 Phase） | `ConfigAdminPermission`（读写都要管理员角色） |
+| 机种主档 `Machine` / 负责人映射 `OwnerMap` | `ConfigAdminWritePermission`：GET 放开（预算页机种筛选、负责人穿梭框需要读），写操作限管理员 |
+| 比对说明保存 | 登录用户（后端未做角色细分，依赖 RBAC 前缀权限） |
 
 ---
 

@@ -65,7 +65,8 @@
 .budget6417-dashboard .compare-help-body table { width: 100%; border-collapse: collapse; margin: 6px 0; }
 .budget6417-dashboard .compare-help-body th,
 .budget6417-dashboard .compare-help-body td { border: 1px solid rgba(128, 128, 128, 0.3); padding: 4px 6px; text-align: left; vertical-align: top; }
-.budget6417-dashboard .compare-help-body pre { margin: 6px 0; padding: 8px; border-radius: 3px; background: rgba(128, 128, 128, 0.12); white-space: pre-wrap; font-size: 12px; }
+.budget6417-dashboard .compare-help-body pre { margin: 6px 0; padding: 8px; border-radius: 3px; background: rgba(128, 128, 128, 0.12); white-space: pre-wrap; font-size: 12px; color: inherit; }
+.budget6417-dashboard .compare-help-body code { color: inherit; background: rgba(128, 128, 128, 0.16); padding: 1px 4px; border-radius: 3px; }
 .budget6417-dashboard .compare-help-body ol,
 .budget6417-dashboard .compare-help-body ul { margin: 4px 0 4px 18px; padding: 0; }
 .budget6417-dashboard .compare-help-body p { margin: 4px 0; }
@@ -623,19 +624,46 @@
     <!-- ============================================================ -->
     <el-tab-pane label="③ 實際月度執行" name="exec">
 
-      <div class="proto-note info">
-        <span class="ni">i</span>
-        <div><strong>输出① 實際月度執行</strong> — 由输入②自动聚合，无需上传。聚合维度：<strong>類別 + 年度 + 月份 + ProjectCode + 實際部門代碼 + Material_Group + Matrial_Type + CUST</strong>。單價 = 實際金額 ÷ 實際數量（加权平均）。</div>
-      </div>
-      <div class="proto-note warn">
-        <span class="ni">!</span>
-        <div><strong>「對應預算編號」是这一页唯一的人工动作</strong>，由预算负责人每月在下拉中选择（下拉可输入筛选，选项为当年预算编号）。选择后立即写回该分组下的全部明细行，是输出④⑤ 的唯一关联键。<br>
-        <strong>权限：</strong>只有该专案的<strong>预算负责人</strong>或 <strong>admin / DQA_C38_Budget6417_admin</strong> 可修改；其他人只读。<strong>更新人</strong>按当前登录账号自动记录（代填时与负责人不同属正常，用于审计）。</div>
-      </div>
-      <div class="proto-note warn">
-        <span class="ni">!</span>
-        <div><strong>为什么聚合组里可能出现「两个预算编号」或突然变空：</strong>聚合维度中的 <strong>Material_Group / Matrial_Type 不是明细原始字段，而是由「配置 → 物料分类规则」自动派生</strong>。规则变更（含优先级调整、兜底规则变化）后，历史明细的 MG/MT 可能被重新归类，聚合键随之变化 —— 原本同组的明细被拆开、或两组被合并，就会出现同组多个预算编号、或原已挂接的编号看起来「消失」。<br>
-        <strong>处理建议：</strong>① 本页以「组内预算编号唯一」判定已挂接，出现多个编号时该行会显示为空，需要重新确认并挂接；② 规则调整请尽量放在年度导入前，调整后回来核对一次已挂接分组；③ 未匹配到规则、归为 Other / F 的明细最容易与其他数据合并，优先为它们补规则。</div>
+      <div class="compare-help">
+        <div class="compare-help-toggle" @click="exec_showHelp = !exec_showHelp">
+          <span class="ci">i</span>
+          <span>本页说明：聚合口径 · 挂接与权限 · MG/MT 派生风险 · 字段对应关系（点击展开 / 收起）</span>
+          <i :class="exec_showHelp ? 'el-icon-arrow-up' : 'el-icon-arrow-down'" style="margin-left:auto"></i>
+        </div>
+        <div class="compare-help-body" v-show="exec_showHelp">
+
+          <p><strong>一、页面说明与聚合口径</strong></p>
+          <p><strong>输出① 實際月度執行</strong> — 由输入②（月度明细）自动聚合，无需上传。聚合维度：<strong>類別 + 年度 + 月份 + ProjectCode + 實際部門代碼 + Material_Group + Matrial_Type + CUST</strong>。單價 = 實際金額 ÷ 實際數量（加权平均）。</p>
+
+          <p><strong>二、唯一的人工动作与权限</strong></p>
+          <p><strong>「對應預算編號」是这一页唯一的人工动作</strong>，由预算负责人每月在下拉中选择（下拉可输入筛选，选项为当年预算编号）。选择后立即写回该分组下的全部明细行，是输出④⑤ 的唯一关联键。<br>
+          <strong>权限：</strong>只有该专案的<strong>预算负责人</strong>或 <strong>admin / DQA_C38_Budget6417_admin</strong> 可修改；其他人只读。<strong>更新人</strong>按当前登录账号自动记录（代填时与负责人不同属正常，用于审计）。</p>
+
+          <p><strong>三、为什么聚合组里可能出现「两个预算编号」或突然变空</strong></p>
+          <p>聚合维度中的 <strong>Material_Group / Matrial_Type 不是明细原始字段，而是由「配置 → 物料分类规则」自动派生</strong>。规则变更（含优先级调整、兜底规则变化）后，历史明细的 MG/MT 可能被重新归类，聚合键随之变化 —— 原本同组的明细被拆开、或两组被合并，就会出现同组多个预算编号、或原已挂接的编号看起来「消失」。<br>
+          <strong>处理建议：</strong>① 本页以「组内预算编号唯一」判定已挂接，出现多个编号时该行会显示为空，需要重新确认并挂接；② 规则调整请尽量放在年度导入前，调整后回来核对一次已挂接分组；③ 未匹配到规则、归为 Other / F 的明细最容易与其他数据合并，优先为它们补规则。</p>
+
+          <p><strong>四、聚合字段与月度明细 22 列表头的对应关系</strong></p>
+          <p>聚合对象是「月度明细」的每一行；8 个聚合维度中，<strong>部分不是 Excel 原列，而是由原列派生</strong>：</p>
+          <table>
+            <tr><th style="width:180px;">聚合维度</th><th style="width:230px;">来自哪一列</th><th>取值方式</th></tr>
+            <tr><td>年度 / 月份</td><td>Post date</td><td>从过账日期拆出 year / month</td></tr>
+            <tr><td>類別</td><td>G/L Acct</td><td>6417T → 領用、6417RC → 退還</td></tr>
+            <tr><td>ProjectCode</td><td>Order</td><td>直接取（字段 order）</td></tr>
+            <tr><td>實際部門代碼</td><td>Cost Ctr</td><td>直接取（字段 cost_ctr）</td></tr>
+            <tr><td>CUST</td><td>PCA</td><td>直接取（字段 pca）</td></tr>
+            <tr><td>Matrial_Type</td><td><strong>派生</strong></td><td>按「配置 → 物料分类规则」匹配 Location / Material Description / Material / Item text 得出</td></tr>
+            <tr><td>Material_Group</td><td><strong>派生</strong></td><td>由 Matrial_Type 经 mg_of() 唯一映射，不手输</td></tr>
+          </table>
+          <p><strong>22 列中其余列的去向：</strong></p>
+          <ul>
+            <li><strong>度量（聚合求和）</strong>：Qty、Amount(CNY)；Amount(USD) 只存库不参与聚合。</li>
+            <li><strong>去重键</strong>：Mat.Doc + Line（唯一约束），同时用于统计「明细行数」。</li>
+            <li><strong>规则匹配输入</strong>（不直接展示）：Location、Material、Material Description、Item text。</li>
+            <li><strong>明细属性</strong>（不参与聚合）：Plnt、新Plnt、Mvt、Header text、Reference、Standard、ZBW2、費用屬性。</li>
+          </ul>
+          <p>所以本页一行 = 「明细中这 8 个维度取值完全相同的行」归成一组，输出 数量合计 / 金额合计(CNY) / 明细行数 / 更新时间；这也是本页行数（聚合组数）远小于月度明细条数的原因。任一维度变化（跨月过账、部门不同，或<strong>物料规则改动导致 MT 变化</strong>）都会让同一批明细落到另一组。</p>
+        </div>
       </div>
 
       <el-card shadow="never" class="proto-card">
@@ -1267,7 +1295,7 @@
     <!-- ============================================================ -->
     <!-- Tab 6: 配置 (config)                                          -->
     <!-- ============================================================ -->
-    <el-tab-pane label="⚙ 配置" name="config">
+    <el-tab-pane label="⚙ 配置" name="config" v-if="canManage">
 
       <!-- 配置导入工具栏 -->
       <div class="config-toolbar" style="margin-bottom: 12px;">
@@ -1820,6 +1848,7 @@ new Vue({
       exec_isManager: false,
       exec_account: '',
       exec_search: { year: now.getFullYear(), month: '', cat: '', match_status: '', keyword: '' },
+      exec_showHelp: false,
       exec_monthCounts: [],
       exec_budgetOptions: [],
       exec_page: 1,
