@@ -730,6 +730,183 @@
         color: #ffffff !important;
         box-shadow: -1px 0 0 0 #409EFF;            /* 去掉默认阴影，或保持 */
     }
+
+    /* ============================================================
+       深色模式补充：Element UI 默认带浅色底、但不属于上面已覆盖范围的组件
+       背景统一 -> #1e2a36 / #2c3e50，边框 -> #4a627a
+       （只作用于 body.theme-dark，不影响浅色模式，也不改布局）
+       ============================================================ */
+
+    /* 卡片式 Tabs（el-tabs type="border-card"）：整块白底 + 头部 #F5F7FA + 选中项白底 */
+    body.theme-dark .el-tabs--border-card {
+        background-color: #1e2a36 !important;
+        border-color: #3e5568 !important;
+        box-shadow: none !important;
+        color: #eef2ff !important;
+    }
+    body.theme-dark .el-tabs--border-card > .el-tabs__header {
+        background-color: #243546 !important;
+        border-bottom-color: #3e5568 !important;
+    }
+    body.theme-dark .el-tabs--border-card > .el-tabs__header .el-tabs__item {
+        color: #cdd8e6 !important;
+        border-color: transparent !important;
+    }
+    body.theme-dark .el-tabs--border-card > .el-tabs__header .el-tabs__item.is-active {
+        background-color: #1e2a36 !important;
+        border-right-color: #3e5568 !important;
+        border-left-color: #3e5568 !important;
+        color: #66b1ff !important;
+    }
+    body.theme-dark .el-tabs--border-card > .el-tabs__header .el-tabs__item:hover {
+        color: #66b1ff !important;
+    }
+    body.theme-dark .el-tabs--border-card > .el-tabs__content {
+        background-color: #1e2a36 !important;
+        color: #eef2ff !important;
+    }
+    body.theme-dark .el-tabs__nav-wrap::after {
+        background-color: #3e5568 !important;
+    }
+    body.theme-dark .el-tab-pane {
+        background-color: transparent;
+        color: #eef2ff;
+    }
+
+    /* 穿梭框（预算负责人选择） */
+    body.theme-dark .el-transfer-panel,
+    body.theme-dark .el-transfer__buttons .el-button,
+    body.theme-dark .el-transfer-panel__body,
+    body.theme-dark .el-transfer-panel__list {
+        background-color: #1e2a36 !important;
+        border-color: #3e5568 !important;
+        color: #eef2ff !important;
+    }
+    body.theme-dark .el-transfer-panel__header,
+    body.theme-dark .el-transfer-panel__footer {
+        background-color: #243546 !important;
+        border-color: #3e5568 !important;
+        color: #eef2ff !important;
+    }
+    body.theme-dark .el-transfer-panel__item,
+    body.theme-dark .el-transfer-panel__item .el-checkbox__label,
+    body.theme-dark .el-transfer-panel__item-title {
+        color: #eef2ff !important;
+        background-color: transparent !important;
+    }
+    body.theme-dark .el-transfer-panel__item:hover {
+        background-color: #2c3e50 !important;
+    }
+    body.theme-dark .el-transfer-panel__empty,
+    body.theme-dark .el-transfer-panel__item-desc {
+        color: #a9bacb !important;
+    }
+
+    /* 提示条 el-alert（配置页的导入结果、只读提示等） */
+    body.theme-dark .el-alert {
+        background-color: #243546 !important;
+        border: 1px solid #3e5568 !important;
+        color: #eef2ff !important;
+    }
+    body.theme-dark .el-alert--info {
+        background-color: rgba(64, 158, 255, 0.14) !important;
+        border-color: rgba(64, 158, 255, 0.4) !important;
+    }
+    body.theme-dark .el-alert--success {
+        background-color: rgba(103, 194, 58, 0.14) !important;
+        border-color: rgba(103, 194, 58, 0.4) !important;
+    }
+    body.theme-dark .el-alert--warning {
+        background-color: rgba(230, 162, 60, 0.14) !important;
+        border-color: rgba(230, 162, 60, 0.4) !important;
+    }
+    body.theme-dark .el-alert--error {
+        background-color: rgba(245, 108, 108, 0.14) !important;
+        border-color: rgba(245, 108, 108, 0.4) !important;
+    }
+    body.theme-dark .el-alert__title,
+    body.theme-dark .el-alert__description,
+    body.theme-dark .el-alert .el-alert__closebtn {
+        color: #eef2ff !important;
+    }
+
+    /* 上传（拖拽区 + 普通按钮） */
+    body.theme-dark .el-upload-dragger,
+    body.theme-dark .el-upload-list__item,
+    body.theme-dark .el-upload--picture-card,
+    body.theme-dark .el-upload-list--picture-card .el-upload-list__item {
+        background-color: #1e2a36 !important;
+        border-color: #4a627a !important;
+        color: #eef2ff !important;
+    }
+    body.theme-dark .el-upload-dragger:hover {
+        border-color: #66b1ff !important;
+    }
+    body.theme-dark .el-upload__tip,
+    body.theme-dark .el-upload-list__item-name {
+        color: #cdd8e6 !important;
+    }
+
+    /* 数字输入框 / 复选框 / 单选框 */
+    body.theme-dark .el-input-number__decrease,
+    body.theme-dark .el-input-number__increase {
+        background-color: #2c3e50 !important;
+        border-color: #4a627a !important;
+        color: #eef2ff !important;
+    }
+    body.theme-dark .el-checkbox__label,
+    body.theme-dark .el-radio__label,
+    body.theme-dark .el-checkbox__inner,
+    body.theme-dark .el-radio__inner {
+        color: #eef2ff !important;
+        background-color: transparent;
+        border-color: #6a8aab !important;
+    }
+
+    /* 表格空数据提示块 */
+    body.theme-dark .el-table__empty-block,
+    body.theme-dark .el-table__empty-text {
+        background-color: #1e2a36 !important;
+        color: #a9bacb !important;
+    }
+
+    /* 分页按钮 / 页码 */
+    body.theme-dark .el-pagination button,
+    body.theme-dark .el-pager li {
+        background-color: #2c3e50 !important;
+        color: #eef2ff !important;
+        border-radius: 3px;
+    }
+    body.theme-dark .el-pager li.active,
+    body.theme-dark .el-pager li:hover {
+        background-color: #409EFF !important;
+        color: #ffffff !important;
+    }
+    body.theme-dark .el-pagination button:disabled {
+        background-color: #22313f !important;
+        color: #7b8fa3 !important;
+    }
+
+    /* 弹窗内容区（如有内嵌卡片/表单）与消息框 */
+    body.theme-dark .el-dialog__body .el-card,
+    body.theme-dark .el-message-box {
+        background-color: #1e2a36 !important;
+        border-color: #3e5568 !important;
+        color: #eef2ff !important;
+    }
+    body.theme-dark .el-message-box__content,
+    body.theme-dark .el-message-box__message {
+        color: #eef2ff !important;
+    }
+    /* 折叠面板（若有使用） */
+    body.theme-dark .el-collapse,
+    body.theme-dark .el-collapse-item__header,
+    body.theme-dark .el-collapse-item__wrap,
+    body.theme-dark .el-collapse-item__content {
+        background-color: #1e2a36 !important;
+        border-color: #3e5568 !important;
+        color: #eef2ff !important;
+    }
 </style>
 <body class="sidebar-collapse pace-done theme-light">
     <!-- 侧边栏、头部等原有内容... (保持不变，仅增加主题切换按钮) -->

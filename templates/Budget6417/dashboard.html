@@ -56,6 +56,19 @@
 .budget6417-dashboard .amount-col { font-weight: bold; }
 .budget6417-dashboard .row-amount { color: #409EFF; }
 .budget6417-dashboard .out-table { opacity: 0.85; }
+
+/* ===== 比对口径说明（可收缩） ===== */
+.budget6417-dashboard .compare-help { margin-bottom: 10px; border: 1px solid rgba(64, 158, 255, 0.35); border-radius: 4px; background: rgba(64, 158, 255, 0.06); }
+.budget6417-dashboard .compare-help-toggle { display: flex; align-items: center; gap: 6px; padding: 8px 12px; cursor: pointer; font-size: 13px; font-weight: 600; user-select: none; }
+.budget6417-dashboard .compare-help-toggle .ci { flex: 0 0 auto; width: 16px; height: 16px; line-height: 16px; text-align: center; border-radius: 50%; background: rgba(64, 158, 255, 0.18); font-size: 12px; }
+.budget6417-dashboard .compare-help-body { padding: 0 12px 10px 12px; font-size: 12px; line-height: 1.75; }
+.budget6417-dashboard .compare-help-body table { width: 100%; border-collapse: collapse; margin: 6px 0; }
+.budget6417-dashboard .compare-help-body th,
+.budget6417-dashboard .compare-help-body td { border: 1px solid rgba(128, 128, 128, 0.3); padding: 4px 6px; text-align: left; vertical-align: top; }
+.budget6417-dashboard .compare-help-body pre { margin: 6px 0; padding: 8px; border-radius: 3px; background: rgba(128, 128, 128, 0.12); white-space: pre-wrap; font-size: 12px; }
+.budget6417-dashboard .compare-help-body ol,
+.budget6417-dashboard .compare-help-body ul { margin: 4px 0 4px 18px; padding: 0; }
+.budget6417-dashboard .compare-help-body p { margin: 4px 0; }
 .budget6417-dashboard .month-input { width: 70px; }
 .budget6417-dashboard .pagination-wrap { margin-top: 12px; text-align: right; }
 .budget6417-dashboard .dialog-footer-tip { font-size: 12px; color: #909399; margin-top: 8px; }
@@ -91,7 +104,7 @@
 
 /* ===== estimate.html ===== */
 .budget6417-dashboard .header-bar { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
-.budget6417-dashboard .version-group { background: var(--el-fill-color-lighter); }
+.budget6417-dashboard .version-group { background: rgba(128, 128, 128, 0.12); }
 .budget6417-dashboard .version-current { background: rgba(64,158,255,0.08); }
 .budget6417-dashboard .version-hint { font-size: 12px; color: #909399; padding: 4px 8px; }
 .budget6417-dashboard .cancel-mark { color: #F56C6C; font-weight: bold; }
@@ -100,7 +113,7 @@
 
 /* ===== compare.html ===== */
 .budget6417-dashboard .summary-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 12px; }
-.budget6417-dashboard .summary-card { padding: 12px; border-radius: 6px; border: 1px solid var(--el-border-color-lighter); }
+.budget6417-dashboard .summary-card { padding: 12px; border-radius: 6px; border: 1px solid rgba(128, 128, 128, 0.3); }
 .budget6417-dashboard .summary-card h4 { margin: 0 0 8px 0; font-size: 13px; }
 .budget6417-dashboard .enum-tag-A { background:#409EFF;color:#fff;border-color:#409EFF; }
 .budget6417-dashboard .enum-tag-B { background:#67C23A;color:#fff;border-color:#67C23A; }
@@ -118,7 +131,7 @@
 .budget6417-dashboard .cell-budget { background: rgba(64,158,255,0.08); }
 .budget6417-dashboard .cell-estimate { background: rgba(230,162,60,0.1); }
 .budget6417-dashboard .cell-actual { background: rgba(103,194,58,0.1); }
-.budget6417-dashboard .cell-total { background: rgba(0,0,0,0.06); font-weight: bold; }
+.budget6417-dashboard .cell-total { background: rgba(128, 128, 128, 0.18); font-weight: bold; }
 .budget6417-dashboard .section-title { margin: 16px 0 8px 0; font-size: 15px; font-weight: bold; }
 .budget6417-dashboard .bu-section { margin-bottom: 24px; }
 
@@ -154,7 +167,7 @@
 .budget6417-dashboard .tab-toolbar .el-input,
 .budget6417-dashboard .tab-toolbar .el-select { width: 200px; }
 .budget6417-dashboard .small-dialog { width: 520px; }
-.budget6417-dashboard .readonly-field { background: #f5f7fa; color: #909399; }
+.budget6417-dashboard .readonly-field { background: rgba(128, 128, 128, 0.15); color: #909399; }
 </style>
 {% endblock %}
 
@@ -867,6 +880,49 @@
     <!-- Tab 4: 执行比对表 (compare)                                   -->
     <!-- ============================================================ -->
     <el-tab-pane label="⑤ 执行比对表" name="compare">
+
+      <!-- 口径说明（可收缩，不影响表格） -->
+      <div class="compare-help">
+        <div class="compare-help-toggle" @click="compare_showHelp = !compare_showHelp">
+          <span class="ci">i</span>
+          <span>统计口径与数据来源说明（点击展开 / 收起）</span>
+          <i :class="compare_showHelp ? 'el-icon-arrow-up' : 'el-icon-arrow-down'" style="margin-left:auto"></i>
+        </div>
+        <div class="compare-help-body" v-show="compare_showHelp">
+          <p><strong>本表不落库</strong>，每次打开按以下三张表实时计算；人工填写的差异原因等内容单独存在「比对说明表」（按行唯一键 <code>row_key</code> 回填）。</p>
+          <table>
+            <tr><th style="width:200px;">数据来源</th><th>用途</th></tr>
+            <tr><td>Budget / BudgetOut（当年未删除）</td><td>预算编号、类别、部门、负责人、MG/MT、CUST、ProjectCode、单价、12 个月数量</td></tr>
+            <tr><td>ActualRow（当年全部明细）</td><td>实际数量 / 金额；只有 budget_no 能在预算表找到的明细才归到预算行</td></tr>
+            <tr><td>EstimateRow（当年全部版本）</td><td>推估数量，同一单元格后版本覆盖前版本；未填推估默认按预算数量发生</td></tr>
+            <tr><td>Machine / MatRule</td><td>补机种（按 ProjectCode）、补 Material_Group（按 MT）</td></tr>
+            <tr><td>CompareNote</td><td>差异原因 / 原因说明 / 改进措施 / 审核状态 / 取消标记</td></tr>
+          </table>
+          <p><strong>行的生成规则（两类）</strong></p>
+          <ol>
+            <li><strong>预算行：一行 = 預算編號 + 月份</strong>。取该编号「预算有数量的月份」与「实际有发生的月份」的并集，所以实际发生但预算为 0 的月份也不会漏。</li>
+            <li><strong>未挂接行：一行 = 月份 + 類別 + 部門 + MG + MT + CUST + ProjectCode</strong>。明细的 budget_no 为空、或编号在预算表里找不到（如编号已删除）时落到这里，预算侧为 0，并标记为预算外增加。<span style="color:#E6A23C;">「預算編號」为空即表示这些明细还没在「實際月度執行」挂接预算编号。</span></li>
+          </ol>
+          <p><strong>各列算法（严格按「比对口径」sheet）</strong></p>
+          <pre>预算数量 / 金额   = 该月预算数量、该月数量 × 预算单价
+实际数量 / 金额   = 同编号同月的 ActualRow.qty / amount_cny 求和
+差異1數量         = 实际数量 − 预算数量
+差異1金額         = 实际金额 − 预算数量 × 预算单价
+执行率            = 实际数量 ÷ 预算数量
+预算首月 / 执行首月 = 该编号全年最早有数量的月份（用于對比_時間）
+推估數量          = EstimateRow(编号, 月份) 最新值，未填默认 = 预算数量
+实际单价(加权)     = 实际金额 ÷ 实际数量
+量差              = 差異1數量 × 预算单价
+價差              = 实际数量 × (实际单价 − 预算单价)</pre>
+          <p><strong>三列枚举（只允许以下取值）</strong></p>
+          <ul>
+            <li>對比_時間：A. 月份一致 | B. 時間提前 N 月 | C. 時間延後 N 月（任一侧无数量时留空）</li>
+            <li>對比_數量：A. 數量一致 | B. 有預算未執行 N | C. 預算外增加領用/退還 N | D. 增加/減少 領用、退還 N</li>
+            <li>對比_匯總說明：A. 全年未執行 | B. 預算外增加 | C. 時間與數量一致，單價差異 | D. 推遲(提前) N 月</li>
+          </ul>
+          <p><strong>补充：</strong>未挂接行会按 ProjectCode 尝试关联预算行，补齐 ProjectName / Category / 负责人 / 单价，避免整行空白；要减少未挂接行，需先在「實際月度執行」把对应明细组挂上预算编号，挂接后重新打开本表即并入预算行。</p>
+        </div>
+      </div>
 
       <!-- 搜索栏 -->
       <div class="search-bar">
@@ -1793,6 +1849,7 @@ new Vue({
       compare_loading: false,
       compare_page: 1,
       compare_pageSize: 100,
+      compare_showHelp: false,
       compare_submitLoading: false,
       compare_search: { type: '', summary_desc: '', machine: '', only_diff: false },
       compare_editDialogVisible: false,
