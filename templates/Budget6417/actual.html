@@ -1,0 +1,222 @@
+{% extends 'base.html' %}
+{% load staticfiles %}
+{% block title %}月度明细 - Budget6417{% endblock %}
+
+{% block css %}
+<style>
+.budget6417-page { padding: 12px; }
+.budget6417-page .search-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; }
+.budget6417-page .search-bar .el-input,
+.budget6417-page .search-bar .el-select { width: 180px; }
+.budget6417-page .unmatched-row { background-color: rgba(245,108,108,0.15) !important; }
+.budget6417-page .matched-badge { background: #67c23a; color: #fff; padding: 1px 8px; border-radius: 10px; font-size: 12px; }
+.budget6417-page .unmatched-badge { background: #F56C6C; color: #fff; padding: 1px 8px; border-radius: 10px; font-size: 12px; }
+.budget6417-page .table-tip { font-size: 12px; color: #909399; margin-bottom: 6px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="budget6417-page" id="app">
+
+  <div class="search-bar">
+    <el-input v-model="search.gl_acct" placeholder="G/L Acct" clearable size="small"></el-input>
+    <el-date-picker v-model="search.post_month" type="month" value-format="yyyy-MM" placeholder="Post date 月份" size="small"></el-date-picker>
+    <el-select v-model="search.match_status" placeholder="匹配状态" clearable size="small">
+      <el-option label="已匹配" value="matched"></el-option>
+      <el-option label="未匹配" value="unmatched"></el-option>
+    </el-select>
+    <el-select v-model="search.machine" placeholder="机种" clearable filterable size="small">
+      <el-option v-for="m in machineList" :key="m.id" :label="m.name" :value="m.name"></el-option>
+    </el-select>
+    <el-input v-model="search.keyword" placeholder="关键词(Material/Order/PCA)" clearable size="small" @keyup.enter.native="fetchData"></el-input>
+    <el-button type="primary" size="small" icon="el-icon-search" @click="fetchData">搜索</el-button>
+    <el-button size="small" icon="el-icon-refresh" @click="resetSearch">重置</el-button>
+    <div style="flex:1"></div>
+    <el-button size="small" icon="el-icon-download" @click="exportData">导出</el-button>
+    <el-button size="small" icon="el-icon-upload2" @click="uploadDialogVisible = true">Excel 上传</el-button>
+  </div>
+
+  <div class="table-tip">⚠️ 红色高亮为未匹配预算编号的记录；每行可点「挂接预算编号」关联到预算表</div>
+
+  <el-table
+    :data="actualList"
+    border stripe size="small" v-loading="loading" height="600"
+    :row-class-name="rowClassName">
+    <el-table-column label="Plnt" prop="plnt" width="70" fixed></el-table-column>
+    <el-table-column label="新Plnt" prop="new_plnt" width="70"></el-table-column>
+    <el-table-column label="Mvt" prop="mvt" width="60"></el-table-column>
+    <el-table-column label="Post date" prop="post_date" width="110"></el-table-column>
+    <el-table-column label="Location" prop="location" width="100"></el-table-column>
+    <el-table-column label="Material" prop="material" width="130"></el-table-column>
+    <el-table-column label="Qty" prop="qty" width="80" align="right"></el-table-column>
+    <el-table-column label="G/L Acct" prop="gl_acct" width="100"></el-table-column>
+    <el-table-column label="Order" prop="order_no" width="110"></el-table-column>
+    <el-table-column label="Header text" prop="header_text" width="160" show-overflow-tooltip></el-table-column>
+    <el-table-column label="Item text" prop="item_text" width="160" show-overflow-tooltip></el-table-column>
+    <el-table-column label="Cost Ctr" prop="cost_ctr" width="100"></el-table-column>
+    <el-table-column label="Reference" prop="reference" width="120"></el-table-column>
+    <el-table-column label="Material Description" prop="material_desc" width="160" show-overflow-tooltip></el-table-column>
+    <el-table-column label="Standard" prop="standard" width="80" align="right"></el-table-column>
+    <el-table-column label="ZBW2" prop="zbw2" width="80" align="right"></el-table-column>
+    <el-table-column label="Amount(USD)" prop="amount_usd" width="110" align="right"></el-table-column>
+    <el-table-column label="Amount(CNY)" prop="amount_cny" width="110" align="right"></el-table-column>
+    <el-table-column label="PCA" prop="pca" width="90"></el-table-column>
+    <el-table-column label="Mat.Doc" prop="mat_doc" width="110"></el-table-column>
+    <el-table-column label="Line" prop="line_no" width="55" align="right"></el-table-column>
+    <el-table-column label="費用屬性" prop="fee_attr" width="100"></el-table-column>
+    <el-table-column label="匹配状态" width="90" fixed="right">
+      <template slot-scope="scope">
+        <span v-if="scope.row.budget_no" class="matched-badge">已匹配</span>
+        <span v-else class="unmatched-badge">未匹配</span>
+      </template>
+    </el-table-column>
+    <el-table-column label="挂接预算编号" width="200" fixed="right">
+      <template slot-scope="scope">
+        <el-link type="primary" @click="openAssign(scope.row)">
+          [[ scope.row.budget_no || '點擊掛接' ]]
+        </el-link>
+      </template>
+    </el-table-column>
+  </el-table>
+
+  <!-- 挂接弹窗 -->
+  <el-dialog :visible.sync="assignDialogVisible" title="挂接预算编号" width="520px">
+    <el-form label-width="100px" size="small">
+      <el-form-item label="当前行">
+        <span>[[ currentRow ? currentRow.material : '' ]] / [[ currentRow ? currentRow.post_date : '' ]]</span>
+      </el-form-item>
+      <el-form-item label="选择预算">
+        <el-select v-model="assignForm.budget_no" filterable placeholder="按 ProjectCode 优先排序的预算编号" style="width:100%">
+          <el-option v-for="b in budgetOptions" :key="b.id"
+                     :label="b.budget_no + ' (' + (b.project_code || '') + ') '"
+                     :value="b.budget_no"></el-option>
+        </el-select>
+      </el-form-item>
+    </el-form>
+    <span slot="footer">
+      <el-button size="small" @click="assignDialogVisible = false">取消</el-button>
+      <el-button size="small" type="primary" :loading="assignLoading" @click="submitAssign">确定挂接</el-button>
+    </span>
+  </el-dialog>
+
+  <!-- 上传弹窗 -->
+  <el-dialog :visible.sync="uploadDialogVisible" title="Actual 数据上传" width="520px">
+    <el-upload drag :action="uploadUrl" :headers="{ 'X-CSRFToken': csrfToken }" :show-file-list="false"
+               :on-success="onUploadSuccess" accept=".xlsx,.xls">
+      <i class="el-icon-upload"></i>
+      <div class="el-upload__text">将 Actual Excel 拖到此处，或 <em>点击上传</em></div>
+    </el-upload>
+    <span slot="footer">
+      <el-button size="small" @click="uploadDialogVisible = false">关闭</el-button>
+    </span>
+  </el-dialog>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'download_UPK/vue@2.6.10/dist/vue.js' %}"></script>
+<script src="{% static 'download_UPK/element-ui@2.12.0/lib/index.js' %}"></script>
+<script src="{% static 'js/axios.min.js' %}"></script>
+<script>
+if (window.Vue && window.ELEMENT) Vue.use(ELEMENT);
+
+new Vue({
+  el: '#app',
+  delimiters: ['[[', ']]'],
+  data: function() {
+    return {
+      csrfToken: '{{ csrf_token }}',
+      loading: false,
+      actualList: [],
+      machineList: [],
+      budgetOptions: [],  // 用于挂接下拉
+
+      search: { gl_acct: '', post_month: '', match_status: '', machine: '', keyword: '' },
+
+      assignDialogVisible: false,
+      uploadDialogVisible: false,
+      assignLoading: false,
+      currentRow: null,
+      assignForm: { budget_no: '' },
+
+      uploadUrl: '/Budget6417/api/actual/upload/',
+    };
+  },
+
+  methods: {
+    rowClassName: function(param) {
+      // 原写法 rowClassName({ row }) { ... } —— 解构改为普通参数
+      var row = param.row;
+      return row.budget_no ? '' : 'unmatched-row';
+    },
+
+    fetchData: function() {
+      var vm = this;
+      this.loading = true;
+      axios.get('/Budget6417/api/actual/', { params: this.search })
+        .then(function(res) { vm.actualList = res.data.results || res.data || []; })
+        .catch(function(err) { ElementUI.Message.error((err.response && err.response.data && err.response.data.error) || '获取月度明细失败'); })
+        .finally(function() { vm.loading = false; });
+    },
+
+    fetchLookup: function() {
+      var vm = this;
+      axios.get('/Budget6417/api/machine/')
+        .then(function(res) { vm.machineList = res.data.results || res.data || []; })
+        .catch(function() {});
+
+      // 用于挂接的预算列表（ProjectCode 优先排序）
+      axios.get('/Budget6417/api/budget/', { params: { ordering: 'project_code' } })
+        .then(function(res) { vm.budgetOptions = res.data.results || res.data || []; })
+        .catch(function() {});
+    },
+
+    resetSearch: function() {
+      this.search = { gl_acct: '', post_month: '', match_status: '', machine: '', keyword: '' };
+      this.fetchData();
+    },
+
+    exportData: function() {
+      ElementUI.Message.info('导出接口可扩展为 /Budget6417/api/actual/export/');
+    },
+
+    openAssign: function(row) {
+      this.currentRow = row;
+      this.assignForm.budget_no = row.budget_no || '';
+      this.assignDialogVisible = true;
+    },
+
+    submitAssign: function() {
+      var vm = this;
+      if (!this.assignForm.budget_no) {
+        ElementUI.Message.warning('请选择预算编号');
+        return;
+      }
+      this.assignLoading = true;
+      axios.post('/Budget6417/api/actual/' + this.currentRow.id + '/assign/',
+        { budget_no: this.assignForm.budget_no },
+        { headers: { 'X-CSRFToken': this.csrfToken } })
+        .then(function() {
+          ElementUI.Message.success('挂接成功');
+          vm.assignDialogVisible = false;
+          vm.fetchData();
+        })
+        .catch(function(err) { ElementUI.Message.error((err.response && err.response.data && err.response.data.error) || '挂接失败'); })
+        .finally(function() { vm.assignLoading = false; });
+    },
+
+    onUploadSuccess: function(res) {
+      ElementUI.Message.success('上传成功：导入 ' + (res.imported || 0) + ' 条');
+      this.fetchData();
+      this.uploadDialogVisible = false;
+    },
+
+    mounted: function() {
+      this.fetchData();
+      this.fetchLookup();
+    },
+  },
+});
+</script>
+{% endblock %}

@@ -1,0 +1,246 @@
+{% extends 'base.html' %}
+{% load staticfiles %}
+{% block title %}费用比较 - Budget6417{% endblock %}
+
+{% block css %}
+<style>
+.budget6417-page { padding: 12px; }
+.budget6417-page .header-bar { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+.budget6417-page .amount-diff-pos { color: #67C23A; font-weight: bold; }
+.budget6417-page .amount-diff-neg { color: #F56C6C; font-weight: bold; }
+.budget6417-page .cell-budget { background: rgba(64,158,255,0.08); }
+.budget6417-page .cell-estimate { background: rgba(230,162,60,0.1); }
+.budget6417-page .cell-actual { background: rgba(103,194,58,0.1); }
+.budget6417-page .cell-total { background: rgba(0,0,0,0.06); font-weight: bold; }
+.budget6417-page .section-title { margin: 16px 0 8px 0; font-size: 15px; font-weight: bold; }
+.budget6417-page .bu-section { margin-bottom: 24px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="budget6417-page" id="app">
+
+  <div class="header-bar">
+    <span>年份：</span>
+    <el-select v-model="year" size="small" style="width:120px" @change="fetchData">
+      <el-option v-for="y in yearOptions" :key="y" :label="y + ' 年'" :value="y"></el-option>
+    </el-select>
+    <el-tag size="small">数据来源 /Budget6417/api/cost/</el-tag>
+    <div style="flex:1"></div>
+    <el-button size="small" icon="el-icon-refresh" @click="fetchData">刷新</el-button>
+    <el-button size="small" icon="el-icon-download" @click="exportData">导出</el-button>
+  </div>
+
+  <!-- 主费用比较 -->
+  <el-card shadow="hover" v-loading="loading">
+    <div slot="header" class="section-title" style="margin:0;">客户 × 部门 × 三种金额对比</div>
+
+    <el-table :data="costList" border stripe size="small" height="560">
+      <!-- 客户+部门 固定列 -->
+      <el-table-column label="客戶" prop="cust" width="110" fixed></el-table-column>
+      <el-table-column label="部門" prop="dept" width="110" fixed></el-table-column>
+
+      <!-- 预算 -->
+      <el-table-column label="預算" align="center">
+        <el-table-column label="數量" prop="budget_qty" width="90" align="right" header-align="center">
+          <template slot-scope="scope"><span class="cell-budget">[[ fmt(scope.row.budget_qty) ]]</span></template>
+        </el-table-column>
+        <el-table-column label="金額(CNY)" prop="budget_amount" width="110" align="right" header-align="center">
+          <template slot-scope="scope"><span class="cell-budget">¥[[ fmt(scope.row.budget_amount) ]]</span></template>
+        </el-table-column>
+      </el-table-column>
+
+      <!-- 推估 -->
+      <el-table-column label="推估" align="center">
+        <el-table-column label="數量" prop="estimate_qty" width="90" align="right" header-align="center">
+          <template slot-scope="scope"><span class="cell-estimate">[[ fmt(scope.row.estimate_qty) ]]</span></template>
+        </el-table-column>
+        <el-table-column label="金額(CNY)" prop="estimate_amount" width="110" align="right" header-align="center">
+          <template slot-scope="scope"><span class="cell-estimate">¥[[ fmt(scope.row.estimate_amount) ]]</span></template>
+        </el-table-column>
+      </el-table-column>
+
+      <!-- 实际 -->
+      <el-table-column label="實際" align="center">
+        <el-table-column label="數量" prop="actual_qty" width="90" align="right" header-align="center">
+          <template slot-scope="scope"><span class="cell-actual">[[ fmt(scope.row.actual_qty) ]]</span></template>
+        </el-table-column>
+        <el-table-column label="金額(CNY)" prop="actual_amount" width="110" align="right" header-align="center">
+          <template slot-scope="scope"><span class="cell-actual">¥[[ fmt(scope.row.actual_amount) ]]</span></template>
+        </el-table-column>
+      </el-table-column>
+
+      <!-- 推估 - 预算 -->
+      <el-table-column label="推估 − 預算" align="center">
+        <el-table-column label="數量" width="90" align="right" header-align="center">
+          <template slot-scope="scope">
+            <span :class="diffClass(diff(scope.row.estimate_qty, scope.row.budget_qty))">
+              [[ fmt(diff(scope.row.estimate_qty, scope.row.budget_qty)) ]]
+            </span>
+          </template>
+        </el-table-column>
+        <el-table-column label="金額" width="110" align="right" header-align="center">
+          <template slot-scope="scope">
+            <span :class="diffClass(diff(scope.row.estimate_amount, scope.row.budget_amount))">
+              ¥[[ fmt(diff(scope.row.estimate_amount, scope.row.budget_amount)) ]]
+            </span>
+          </template>
+        </el-table-column>
+      </el-table-column>
+
+      <!-- 实际 - 预算 -->
+      <el-table-column label="實際 − 預算" align="center">
+        <el-table-column label="數量" width="90" align="right" header-align="center">
+          <template slot-scope="scope">
+            <span :class="diffClass(diff(scope.row.actual_qty, scope.row.budget_qty))">
+              [[ fmt(diff(scope.row.actual_qty, scope.row.budget_qty)) ]]
+            </span>
+          </template>
+        </el-table-column>
+        <el-table-column label="金額" width="110" align="right" header-align="center">
+          <template slot-scope="scope">
+            <span :class="diffClass(diff(scope.row.actual_amount, scope.row.budget_amount))">
+              ¥[[ fmt(diff(scope.row.actual_amount, scope.row.budget_amount)) ]]
+            </span>
+          </template>
+        </el-table-column>
+      </el-table-column>
+
+      <!-- 行末色块 -->
+      <el-table-column label="總計 / 領用 / 退還" width="160">
+        <template slot-scope="scope">
+          <el-tag size="mini" effect="plain" style="margin-right:4px;">總計¥[[ fmt(scope.row.budget_amount || 0) ]]</el-tag>
+          <el-tag size="mini" type="success" effect="plain" style="margin-right:4px;">領用¥[[ fmt(scope.row.actual_amount || 0) ]]</el-tag>
+          <el-tag size="mini" type="warning" effect="plain">退還¥[[ fmt(scope.row.refund_amount || 0) ]]</el-tag>
+        </template>
+      </el-table-column>
+    </el-table>
+  </el-card>
+
+  <!-- BU 汇总段 -->
+  <el-card shadow="hover" v-loading="buLoading" class="bu-section" style="margin-top:16px;">
+    <div slot="header" class="section-title" style="margin:0;">BU 汇总（PCRD3 / APRD2）</div>
+    <el-tabs v-model="activeBU">
+      <el-tab-pane label="PCRD3" name="PCRD3">
+        <el-table :data="buPCRD3" border stripe size="small">
+          <el-table-column label="客戶" prop="cust" width="120"></el-table-column>
+          <el-table-column label="預算金額" prop="budget_amount" width="130" align="right"></el-table-column>
+          <el-table-column label="實際金額" prop="actual_amount" width="130" align="right"></el-table-column>
+          <el-table-column label="差異" width="130" align="right">
+            <template slot-scope="scope">
+              <span :class="diffClass(diff(scope.row.actual_amount, scope.row.budget_amount))">
+                ¥[[ fmt(diff(scope.row.actual_amount, scope.row.budget_amount)) ]]
+              </span>
+            </template>
+          </el-table-column>
+          <el-table-column label="執行率" width="100" align="right">
+            <template slot-scope="scope">
+              [[ rate(scope.row.actual_amount, scope.row.budget_amount) ]]%
+            </template>
+          </el-table-column>
+        </el-table>
+      </el-tab-pane>
+      <el-tab-pane label="APRD2" name="APRD2">
+        <el-table :data="buAPRD2" border stripe size="small">
+          <el-table-column label="客戶" prop="cust" width="120"></el-table-column>
+          <el-table-column label="預算金額" prop="budget_amount" width="130" align="right"></el-table-column>
+          <el-table-column label="實際金額" prop="actual_amount" width="130" align="right"></el-table-column>
+          <el-table-column label="差異" width="130" align="right">
+            <template slot-scope="scope">
+              <span :class="diffClass(diff(scope.row.actual_amount, scope.row.budget_amount))">
+                ¥[[ fmt(diff(scope.row.actual_amount, scope.row.budget_amount)) ]]
+              </span>
+            </template>
+          </el-table-column>
+          <el-table-column label="執行率" width="100" align="right">
+            <template slot-scope="scope">
+              [[ rate(scope.row.actual_amount, scope.row.budget_amount) ]]%
+            </template>
+          </el-table-column>
+        </el-table>
+      </el-tab-pane>
+    </el-tabs>
+  </el-card>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'download_UPK/vue@2.6.10/dist/vue.js' %}"></script>
+<script src="{% static 'download_UPK/element-ui@2.12.0/lib/index.js' %}"></script>
+<script src="{% static 'js/axios.min.js' %}"></script>
+<script>
+if (window.Vue && window.ELEMENT) Vue.use(ELEMENT);
+
+new Vue({
+  el: '#app',
+  delimiters: ['[[', ']]'],
+  data: function() {
+    var now = new Date();
+    // 用传统 for 循环代替 Array.from({ length: 7 }, (_, i) => ...)
+    var yearOptions = [];
+    for (var i = 0; i < 7; i++) {
+      yearOptions.push(now.getFullYear() - 3 + i);
+    }
+    return {
+      year: now.getFullYear(),
+      yearOptions: yearOptions,
+
+      loading: false,
+      buLoading: false,
+      costList: [],
+      buPCRD3: [],
+      buAPRD2: [],
+      activeBU: 'PCRD3',
+    };
+  },
+
+  methods: {
+    fmt: function(v) {
+      var n = Number(v);
+      if (isNaN(n)) return '0';
+      return n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+    },
+    diff: function(a, b) { return (Number(a) || 0) - (Number(b) || 0); },
+    diffClass: function(v) {
+      if (v > 0) return 'amount-diff-pos';
+      if (v < 0) return 'amount-diff-neg';
+      return '';
+    },
+    rate: function(a, b) {
+      b = Number(b) || 0;
+      a = Number(a) || 0;
+      if (!b) return '0.0';
+      return ((a / b) * 100).toFixed(1);
+    },
+
+    fetchData: function() {
+      var vm = this;
+      this.loading = true;
+      axios.get('/Budget6417/api/cost/', { params: { year: this.year } })
+        .then(function(res) {
+          vm.costList = res.data.results || res.data || [];
+        })
+        .catch(function(err) { ElementUI.Message.error((err.response && err.response.data && err.response.data.error) || '获取费用比较失败'); })
+        .finally(function() { vm.loading = false; });
+
+      this.buLoading = true;
+      axios.get('/Budget6417/api/cost/', { params: { year: this.year, bu: 'PCRD3' } })
+        .then(function(res) { vm.buPCRD3 = res.data.results || res.data || []; })
+        .catch(function() {})
+        .finally(function() { vm.buLoading = false; });
+
+      axios.get('/Budget6417/api/cost/', { params: { year: this.year, bu: 'APRD2' } })
+        .then(function(res) { vm.buAPRD2 = res.data.results || res.data || []; })
+        .catch(function() {});
+    },
+
+    exportData: function() {
+      ElementUI.Message.info('导出接口可扩展为 /Budget6417/api/cost/export/');
+    },
+
+    mounted: function() { this.fetchData(); },
+  },
+});
+</script>
+{% endblock %}

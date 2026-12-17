@@ -1,0 +1,407 @@
+{% extends 'base.html' %}
+{% load staticfiles %}
+{% block title %}配置管理 - Budget6417{% endblock %}
+
+{% block css %}
+<style>
+.budget6417-page { padding: 12px; }
+.budget6417-page .top-tip {
+  background: rgba(230,162,60,0.1); border: 1px solid #E6A23C; border-radius: 6px;
+  padding: 8px 12px; margin-bottom: 12px; font-size: 13px;
+}
+.budget6417-page .tab-toolbar { display: flex; gap: 8px; margin-bottom: 8px; align-items: center; }
+.budget6417-page .tab-toolbar .el-input,
+.budget6417-page .tab-toolbar .el-select { width: 200px; }
+.budget6417-page .small-dialog { width: 520px; }
+.budget6417-page .readonly-field { background: #f5f7fa; color: #909399; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="budget6417-page" id="app">
+
+  <!-- 顶部提示 -->
+  <div class="top-tip">
+    ⚠️ 仅限管理员完整维护，预算负责人可查看。所有配置变更会自动记录到「配置变更历史」Tab。
+  </div>
+
+  <el-tabs v-model="activeTab" type="border-card">
+
+    <!-- Tab 1: 预算编码规则 -->
+    <el-tab-pane label="预算编码规则" name="code-seq">
+      <div class="tab-toolbar">
+        <el-input v-model="codeSeqFilter" placeholder="搜索规则名/前缀" clearable size="small"></el-input>
+        <div style="flex:1"></div>
+        <el-button type="primary" size="small" icon="el-icon-plus" @click="openEditCodeSeq(null)">新增规则</el-button>
+      </div>
+      <el-table :data="filteredCodeSeq" border stripe size="small" v-loading="loadingCodeSeq" height="420">
+        <el-table-column label="名称" prop="name" width="150"></el-table-column>
+        <el-table-column label="前缀" prop="prefix" width="100"></el-table-column>
+        <el-table-column label="年份占位" prop="year_tag" width="110"></el-table-column>
+        <el-table-column label="序号长度" prop="seq_len" width="100" align="right"></el-table-column>
+        <el-table-column label="当前序号" prop="cur_seq" width="100" align="right"></el-table-column>
+        <el-table-column label="预览下一个" width="150">
+          <template slot-scope="scope"><el-tag type="info" size="small">[[ previewNext(scope.row) ]]</el-tag></template>
+        </el-table-column>
+        <el-table-column label="操作" width="160" fixed="right">
+          <template slot-scope="scope">
+            <el-button type="text" size="mini" icon="el-icon-edit" @click="openEditCodeSeq(scope.row)">编辑</el-button>
+            <el-button type="text" size="mini" icon="el-icon-delete" style="color:#F56C6C" @click="deleteCodeSeq(scope.row)">删除</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+    </el-tab-pane>
+
+    <!-- Tab 2: 物料分类规则 -->
+    <el-tab-pane label="物料分类规则" name="mat-rule">
+      <div class="tab-toolbar">
+        <el-input v-model="matRuleFilter" placeholder="搜索 MT/MG/规则对象" clearable size="small"></el-input>
+        <div style="flex:1"></div>
+        <el-button type="primary" size="small" icon="el-icon-plus" @click="openEditMatRule(null)">新增规则</el-button>
+      </div>
+      <el-table :data="filteredMatRule" border stripe size="small" v-loading="loadingMatRule" height="420">
+        <el-table-column label="优先级" prop="priority" width="80" align="right"></el-table-column>
+        <el-table-column label="规则对象" prop="obj" width="130"></el-table-column>
+        <el-table-column label="匹配方式" prop="how" width="110"></el-table-column>
+        <el-table-column label="匹配值" prop="val" show-overflow-tooltip></el-table-column>
+        <el-table-column label="Matrial_Type" prop="mt" width="130"></el-table-column>
+        <el-table-column label="Material_Group" prop="mg" width="130">
+          <template slot-scope="scope">
+            <el-tag size="small" type="success">[[ scope.row.mg || '(自动)' ]]</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="生效年份" prop="since_year" width="100"></el-table-column>
+        <el-table-column label="操作" width="160" fixed="right">
+          <template slot-scope="scope">
+            <el-button type="text" size="mini" icon="el-icon-edit" @click="openEditMatRule(scope.row)">编辑</el-button>
+            <el-button type="text" size="mini" icon="el-icon-delete" style="color:#F56C6C" @click="deleteMatRule(scope.row)">删除</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+    </el-tab-pane>
+
+    <!-- Tab 3: 客户别名映射 -->
+    <el-tab-pane label="客户别名映射" name="cust-alias">
+      <div class="tab-toolbar">
+        <el-input v-model="custAliasFilter" placeholder="搜索别名/标准名" clearable size="small"></el-input>
+        <div style="flex:1"></div>
+        <el-button type="primary" size="small" icon="el-icon-plus" @click="openEditCustAlias(null)">新增映射</el-button>
+      </div>
+      <el-table :data="filteredCustAlias" border stripe size="small" v-loading="loadingCustAlias" height="420">
+        <el-table-column label="别名" prop="alias" width="180"></el-table-column>
+        <el-table-column label="标准客户名" prop="cust" width="200"></el-table-column>
+        <el-table-column label="备注" prop="remark"></el-table-column>
+        <el-table-column label="操作" width="160" fixed="right">
+          <template slot-scope="scope">
+            <el-button type="text" size="mini" icon="el-icon-edit" @click="openEditCustAlias(scope.row)">编辑</el-button>
+            <el-button type="text" size="mini" icon="el-icon-delete" style="color:#F56C6C" @click="deleteCustAlias(scope.row)">删除</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+    </el-tab-pane>
+
+    <!-- Tab 4: 客户 BU 对应 -->
+    <el-tab-pane label="客户 BU 对应" name="cust-bu">
+      <div class="tab-toolbar">
+        <el-input v-model="custBUFilter" placeholder="搜索客户/BU" clearable size="small"></el-input>
+        <div style="flex:1"></div>
+        <el-button type="primary" size="small" icon="el-icon-plus" @click="openEditCustBU(null)">新增映射</el-button>
+      </div>
+      <el-table :data="filteredCustBU" border stripe size="small" v-loading="loadingCustBU" height="420">
+        <el-table-column label="客戶" prop="cust" width="180"></el-table-column>
+        <el-table-column label="BU" prop="bu" width="130"></el-table-column>
+        <el-table-column label="部门" prop="dept" width="160"></el-table-column>
+        <el-table-column label="备注" prop="remark"></el-table-column>
+        <el-table-column label="操作" width="160" fixed="right">
+          <template slot-scope="scope">
+            <el-button type="text" size="mini" icon="el-icon-edit" @click="openEditCustBU(scope.row)">编辑</el-button>
+            <el-button type="text" size="mini" icon="el-icon-delete" style="color:#F56C6C" @click="deleteCustBU(scope.row)">删除</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+    </el-tab-pane>
+
+    <!-- Tab 5: 机种同步 -->
+    <el-tab-pane label="机种同步" name="machine">
+      <div class="tab-toolbar">
+        <el-input v-model="machineFilter" placeholder="搜索机种/描述" clearable size="small"></el-input>
+        <div style="flex:1"></div>
+        <el-button type="warning" size="small" icon="el-icon-refresh" @click="syncMachine">从 DDIS 同步</el-button>
+        <el-button type="primary" size="small" icon="el-icon-plus" @click="openEditMachine(null)">新增机种</el-button>
+      </div>
+      <el-table :data="filteredMachine" border stripe size="small" v-loading="loadingMachine" height="420">
+        <el-table-column label="机种代号" prop="code" width="150"></el-table-column>
+        <el-table-column label="机种名称" prop="name" width="180"></el-table-column>
+        <el-table-column label="Phase" prop="phase" width="100"></el-table-column>
+        <el-table-column label="厂区" prop="plant" width="100"></el-table-column>
+        <el-table-column label="描述" prop="description" show-overflow-tooltip></el-table-column>
+        <el-table-column label="操作" width="160" fixed="right">
+          <template slot-scope="scope">
+            <el-button type="text" size="mini" icon="el-icon-edit" @click="openEditMachine(scope.row)">编辑</el-button>
+            <el-button type="text" size="mini" icon="el-icon-delete" style="color:#F56C6C" @click="deleteMachine(scope.row)">删除</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+    </el-tab-pane>
+
+    <!-- Tab 6: 部门与厂区（只读） -->
+    <el-tab-pane label="部门与厂区（只读）" name="dept">
+      <el-alert title="DDIS Departments 自动同步，只读查看" type="info" show-icon style="margin-bottom:8px;"></el-alert>
+      <el-table :data="deptList" border stripe size="small" v-loading="loadingDept" height="420">
+        <el-table-column label="厂区代碼" prop="plant" width="120"></el-table-column>
+        <el-table-column label="厂区名称" prop="plant_name" width="200"></el-table-column>
+        <el-table-column label="部门代码" prop="dept_code" width="130"></el-table-column>
+        <el-table-column label="部门名称" prop="dept_name" width="200"></el-table-column>
+        <el-table-column label="是否在用" width="100">
+          <template slot-scope="scope">
+            <el-tag :type="scope.row.active === false ? 'info' : 'success'" size="mini">[[ scope.row.active === false ? '停用' : '在用' ]]</el-tag>
+          </template>
+        </el-table-column>
+      </el-table>
+    </el-tab-pane>
+
+    <!-- Tab 7: 配置变更历史（只读） -->
+    <el-tab-pane label="配置变更历史（只读）" name="config-log">
+      <el-alert title="所有配置变更均会自动记录到此处" type="success" show-icon style="margin-bottom:8px;"></el-alert>
+      <el-table :data="configLogList" border stripe size="small" v-loading="loadingLog" height="420">
+        <el-table-column label="时间" prop="created_at" width="170"></el-table-column>
+        <el-table-column label="表名" prop="table_name" width="140"></el-table-column>
+        <el-table-column label="操作类型" prop="action" width="100">
+          <template slot-scope="scope">
+            <el-tag v-if="scope.row.action === 'create'" type="success" size="mini">新增</el-tag>
+            <el-tag v-else-if="scope.row.action === 'update'" type="warning" size="mini">更新</el-tag>
+            <el-tag v-else type="danger" size="mini">删除</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作者" prop="operator" width="130"></el-table-column>
+        <el-table-column label="记录 ID" prop="record_id" width="100"></el-table-column>
+        <el-table-column label="变更前" prop="before_json" show-overflow-tooltip>
+          <template slot-scope="scope"><span style="font-size:12px;">[[ scope.row.before_json || '-' ]]</span></template>
+        </el-table-column>
+        <el-table-column label="变更后" prop="after_json" show-overflow-tooltip>
+          <template slot-scope="scope"><span style="font-size:12px;">[[ scope.row.after_json || '-' ]]</span></template>
+        </el-table-column>
+      </el-table>
+    </el-tab-pane>
+
+  </el-tabs>
+
+  <!-- 通用编辑弹窗（Material_Group 字段自动只读） -->
+  <el-dialog :visible.sync="dialogVisible" :title="dialogTitle" width="520px" class="small-dialog">
+    <el-form :model="editForm" label-width="110px" size="small">
+      <!-- 预算编码规则 -->
+      <template v-if="activeTab === 'code-seq'">
+        <el-form-item label="名称"><el-input v-model="editForm.name"></el-input></el-form-item>
+        <el-form-item label="前缀"><el-input v-model="editForm.prefix"></el-input></el-form-item>
+        <el-form-item label="年份占位"><el-input v-model="editForm.year_tag" placeholder="如 {{YY}}"></el-input></el-form-item>
+        <el-form-item label="序号长度"><el-input-number v-model="editForm.seq_len" :min="3" :max="8" :controls="false" style="width:100%"></el-input-number></el-form-item>
+        <el-form-item label="当前序号"><el-input-number v-model="editForm.cur_seq" :controls="false" style="width:100%"></el-input-number></el-form-item>
+      </template>
+
+      <!-- 物料规则 -->
+      <template v-else-if="activeTab === 'mat-rule'">
+        <el-form-item label="优先级"><el-input-number v-model="editForm.priority" :min="1" :controls="false" style="width:100%"></el-input-number></el-form-item>
+        <el-form-item label="规则对象"><el-input v-model="editForm.obj" placeholder="如 material / cust / project_code"></el-input></el-form-item>
+        <el-form-item label="匹配方式">
+          <el-select v-model="editForm.how" style="width:100%">
+            <el-option label="包含" value="包含"></el-option>
+            <el-option label="等于" value="等于"></el-option>
+            <el-option label="前缀" value="前缀"></el-option>
+            <el-option label="正则" value="正则"></el-option>
+          </el-select>
+        </el-form-item>
+        <el-form-item label="匹配值"><el-input v-model="editForm.val"></el-input></el-form-item>
+        <el-form-item label="Matrial_Type"><el-input v-model="editForm.mt"></el-input></el-form-item>
+        <el-form-item label="Material_Group"><el-input v-model="editForm.mg" disabled placeholder="自动带出"></el-input></el-form-item>
+        <el-form-item label="生效年份"><el-input-number v-model="editForm.since_year" :min="2020" :max="2099" :controls="false" style="width:100%"></el-input-number></el-form-item>
+      </template>
+
+      <!-- 客户别名 -->
+      <template v-else-if="activeTab === 'cust-alias'">
+        <el-form-item label="别名"><el-input v-model="editForm.alias"></el-input></el-form-item>
+        <el-form-item label="标准客户名"><el-input v-model="editForm.cust"></el-input></el-form-item>
+        <el-form-item label="备注"><el-input v-model="editForm.remark" type="textarea" :rows="2"></el-input></el-form-item>
+      </template>
+
+      <!-- 客户 BU -->
+      <template v-else-if="activeTab === 'cust-bu'">
+        <el-form-item label="客戶"><el-input v-model="editForm.cust"></el-input></el-form-item>
+        <el-form-item label="BU"><el-input v-model="editForm.bu" placeholder="如 PCRD3 / APRD2"></el-input></el-form-item>
+        <el-form-item label="部门"><el-input v-model="editForm.dept"></el-input></el-form-item>
+        <el-form-item label="备注"><el-input v-model="editForm.remark" type="textarea" :rows="2"></el-input></el-form-item>
+      </template>
+
+      <!-- 机种 -->
+      <template v-else-if="activeTab === 'machine'">
+        <el-form-item label="机种代号"><el-input v-model="editForm.code"></el-input></el-form-item>
+        <el-form-item label="机种名称"><el-input v-model="editForm.name"></el-input></el-form-item>
+        <el-form-item label="Phase"><el-input v-model="editForm.phase"></el-input></el-form-item>
+        <el-form-item label="厂区"><el-input v-model="editForm.plant"></el-input></el-form-item>
+        <el-form-item label="描述"><el-input v-model="editForm.description" type="textarea" :rows="2"></el-input></el-form-item>
+      </template>
+    </el-form>
+    <span slot="footer">
+      <el-button size="small" @click="dialogVisible = false">取消</el-button>
+      <el-button size="small" type="primary" :loading="submitLoading" @click="submitEdit">保存</el-button>
+    </span>
+  </el-dialog>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'download_UPK/vue@2.6.10/dist/vue.js' %}"></script>
+<script src="{% static 'download_UPK/element-ui@2.12.0/lib/index.js' %}"></script>
+<script src="{% static 'js/axios.min.js' %}"></script>
+<script>
+if (window.Vue && window.ELEMENT) Vue.use(ELEMENT);
+
+/* 物料规则 -> Material_Group 自动映射 */
+function mg_of(mt) {
+  if (!mt) return '';
+  var map = { 'IC':'IC','IC1':'IC','IC2':'IC','MT':'MT','MT1':'MT','MT2':'MT','SKD':'SKD','SKD1':'SKD','PWB':'PWB','PCB':'PCB','MOLD':'MOLD','ASSY':'ASSY','PKG':'PKG','TEST':'TEST' };
+  return map[mt] || (mt ? mt.split('-')[0] : '');
+}
+
+var API_MAP = {
+  'code-seq':    { url: '/Budget6417/api/phase-change/',    label: '预算编码规则' },   // 占位可换
+  'mat-rule':    { url: '/Budget6417/api/mat-rule/',        label: '物料分类规则' },
+  'cust-alias':  { url: '/Budget6417/api/cust-alias/',      label: '客户别名映射' },
+  'cust-bu':     { url: '/Budget6417/api/cust-bu/',         label: '客户 BU 对应' },
+  'machine':     { url: '/Budget6417/api/machine/',         label: '机种' },
+  'dept':        { url: '/Budget6417/api/machine-phase/',   label: '部门与厂区' },
+  'config-log':  { url: '/Budget6417/api/config-log/',      label: '配置历史' },
+};
+
+new Vue({
+  el: '#app',
+  delimiters: ['[[', ']]'],
+  data: function() {
+    return {
+      csrfToken: '{{ csrf_token }}',
+      activeTab: 'mat-rule',
+      submitLoading: false,
+
+      // 各表数据
+      loadingCodeSeq: false, codeSeqList: [], codeSeqFilter: '',
+      loadingMatRule: false, matRuleList: [], matRuleFilter: '',
+      loadingCustAlias: false, custAliasList: [], custAliasFilter: '',
+      loadingCustBU: false, custBUList: [], custBUFilter: '',
+      loadingMachine: false, machineList: [], machineFilter: '',
+      loadingDept: false, deptList: [],
+      loadingLog: false, configLogList: [],
+
+      dialogVisible: false,
+      dialogTitle: '',
+      isEdit: false,
+      editForm: {},
+    };
+  },
+
+  computed: {
+    filteredCodeSeq: function() { return this.codeSeqList.filter(function(r) { return !this.codeSeqFilter || (r.name || '').indexOf(this.codeSeqFilter) !== -1; }.bind(this)); },
+    filteredMatRule: function() { return this.matRuleList.filter(function(r) { return !this.matRuleFilter || (r.mt || '').indexOf(this.matRuleFilter) !== -1 || (r.mg || '').indexOf(this.matRuleFilter) !== -1; }.bind(this)); },
+    filteredCustAlias: function() { return this.custAliasList.filter(function(r) { return !this.custAliasFilter || (r.alias || '').indexOf(this.custAliasFilter) !== -1 || (r.cust || '').indexOf(this.custAliasFilter) !== -1; }.bind(this)); },
+    filteredCustBU: function() { return this.custBUList.filter(function(r) { return !this.custBUFilter || (r.cust || '').indexOf(this.custBUFilter) !== -1 || (r.bu || '').indexOf(this.custBUFilter) !== -1; }.bind(this)); },
+    filteredMachine: function() { return this.machineList.filter(function(r) { return !this.machineFilter || (r.code || '').indexOf(this.machineFilter) !== -1 || (r.name || '').indexOf(this.machineFilter) !== -1; }.bind(this)); },
+  },
+
+  watch: {
+    activeTab: function(tab) { this.fetchTab(tab); },
+  },
+
+  methods: {
+    previewNext: function(row) {
+      if (!row) return '-';
+      var y = new Date().getFullYear();
+      return (row.prefix || '') + (row.year_tag || y) + String((row.cur_seq || 0) + 1).padStart(row.seq_len || 4, '0');
+    },
+
+    fetchTab: function(tab) {
+      var api = API_MAP[tab];
+      if (!api) return;
+      var loadingKey = 'loading' + tab.split('-').map(function(s) { return s.charAt(0).toUpperCase() + s.slice(1); }).join('');
+      var listKey = tab.replace(/-/g, '_') + 'List';
+      var vm = this;
+      this[loadingKey] = true;
+      axios.get(api.url)
+        .then(function(res) { vm[listKey] = res.data.results || res.data || []; })
+        .catch(function(err) { ElementUI.Message.error((err.response && err.response.data && err.response.data.error) || '获取失败'); })
+        .finally(function() { vm[loadingKey] = false; });
+    },
+
+    /* CRUD 通用 */
+    _openEditCommon: function(row, tab, emptyForm) {
+      this.isEdit = !!row;
+      this.editForm = row ? JSON.parse(JSON.stringify(row)) : emptyForm;
+      this.dialogTitle = (this.isEdit ? '编辑' : '新增') + API_MAP[tab].label;
+      this.activeTab = tab;
+      // 如果是 mat-rule，联动 MT -> MG
+      if (tab === 'mat-rule') {
+        this.$watch('editForm.mt', function(v) {
+          this.editForm.mg = mg_of(v);
+        }, { immediate: true });
+      }
+      this.dialogVisible = true;
+    },
+
+    openEditCodeSeq: function(row) { this._openEditCommon(row, 'code-seq', { name: '', prefix: '', year_tag: '{{YY}}', seq_len: 4, cur_seq: 1 }); },
+    openEditMatRule: function(row) { this._openEditCommon(row, 'mat-rule', { priority: 1, obj: 'material', how: '包含', val: '', mt: '', mg: '', since_year: new Date().getFullYear() }); },
+    openEditCustAlias: function(row) { this._openEditCommon(row, 'cust-alias', { alias: '', cust: '', remark: '' }); },
+    openEditCustBU: function(row) { this._openEditCommon(row, 'cust-bu', { cust: '', bu: '', dept: '', remark: '' }); },
+    openEditMachine: function(row) { this._openEditCommon(row, 'machine', { code: '', name: '', phase: '', plant: '', description: '' }); },
+
+    submitEdit: function() {
+      var api = API_MAP[this.activeTab];
+      if (!api) return;
+      // mat-rule 自动补 MG
+      if (this.activeTab === 'mat-rule') this.editForm.mg = mg_of(this.editForm.mt);
+      this.submitLoading = true;
+      var url = api.url;
+      var method = 'post';
+      if (this.isEdit && this.editForm.id) { url += this.editForm.id + '/'; method = 'put'; }
+      axios({ url: url, method: method, data: this.editForm, headers: { 'X-CSRFToken': this.csrfToken } })
+        .then(function() {
+          ElementUI.Message.success('保存成功');
+          this.dialogVisible = false;
+          this.fetchTab(this.activeTab);
+          this.fetchTab('config-log');
+        }.bind(this))
+        .catch(function(err) { ElementUI.Message.error((err.response && err.response.data && err.response.data.error) || '保存失败'); })
+        .finally(function() { this.submitLoading = false; }.bind(this));
+    },
+
+    _deleteCommon: function(row, tab) {
+      var api = API_MAP[tab];
+      ElementUI.$confirm('確定要刪除嗎？', '提示', { type: 'warning' })
+        .then(function() { return axios.delete(api.url + row.id + '/', { headers: { 'X-CSRFToken': this.csrfToken } }); }.bind(this))
+        .then(function() { ElementUI.Message.success('已刪除'); this.fetchTab(tab); }.bind(this))
+        .catch(function() {});
+    },
+    deleteCodeSeq: function(r) { this._deleteCommon(r, 'code-seq'); },
+    deleteMatRule: function(r) { this._deleteCommon(r, 'mat-rule'); },
+    deleteCustAlias: function(r) { this._deleteCommon(r, 'cust-alias'); },
+    deleteCustBU: function(r) { this._deleteCommon(r, 'cust-bu'); },
+    deleteMachine: function(r) { this._deleteCommon(r, 'machine'); },
+
+    syncMachine: function() {
+      ElementUI.Message.info('正在同步机种...');
+      axios.post('/Budget6417/api/machine/sync/', {}, { headers: { 'X-CSRFToken': this.csrfToken } })
+        .then(function(res) { ElementUI.Message.success('同步完成，新增 ' + (res.data.created || 0) + ' 条'); this.fetchTab('machine'); }.bind(this))
+        .catch(function(err) { ElementUI.Message.error((err.response && err.response.data && err.response.data.error) || '同步失败'); });
+    },
+
+    mounted: function() {
+      this.fetchTab(this.activeTab);
+      this.fetchTab('code-seq');
+      this.fetchTab('mat-rule');
+      this.fetchTab('cust-alias');
+      this.fetchTab('cust-bu');
+      this.fetchTab('machine');
+      this.fetchTab('dept');
+      this.fetchTab('config-log');
+    },
+  },
+});
+</script>
+{% endblock %}

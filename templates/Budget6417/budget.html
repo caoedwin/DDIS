@@ -1,0 +1,483 @@
+{% extends 'base.html' %}
+{% load staticfiles %}
+{% block title %}年度预算 - Budget6417{% endblock %}
+
+{% block css %}
+<style>
+.budget6417-page { padding: 12px; }
+.budget6417-page .search-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; }
+.budget6417-page .search-bar .el-input,
+.budget6417-page .search-bar .el-select { width: 180px; }
+.budget6417-page .table-card { margin-bottom: 24px; }
+.budget6417-page .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.budget6417-page .card-header h3 { margin: 0; font-size: 16px; }
+.budget6417-page .amount-col { font-weight: bold; }
+.budget6417-page .row-amount { color: #409EFF; }
+.budget6417-page .out-table { opacity: 0.85; }
+.budget6417-page .month-input { width: 70px; }
+.budget6417-page .pagination-wrap { margin-top: 12px; text-align: right; }
+.budget6417-page .dialog-footer-tip { font-size: 12px; color: #909399; margin-top: 8px; }
+.budget6417-page .transfer-box { height: 300px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="budget6417-page" id="app">
+
+  <!-- 搜索栏 -->
+  <div class="search-bar">
+    <el-input v-model="search.keyword" placeholder="关键词(預算編號/ProjectCode)" clearable size="small" @keyup.enter.native="fetchData"></el-input>
+    <el-input v-model="search.cust" placeholder="CUST" clearable size="small"></el-input>
+    <el-select v-model="search.type" placeholder="類別" clearable size="small">
+      <el-option v-for="t in typeOptions" :key="t" :label="t" :value="t"></el-option>
+    </el-select>
+    <el-input v-model="search.dept" placeholder="預算部門代碼" clearable size="small"></el-input>
+    <el-input v-model="search.category" placeholder="Category" clearable size="small"></el-input>
+    <el-select v-model="search.machine" placeholder="机种" clearable filterable size="small">
+      <el-option v-for="m in machineList" :key="m.id" :label="m.name" :value="m.name"></el-option>
+    </el-select>
+    <el-button type="primary" size="small" icon="el-icon-search" @click="fetchData">搜索</el-button>
+    <el-button size="small" icon="el-icon-refresh" @click="resetSearch">重置</el-button>
+    <div style="flex:1"></div>
+    <el-button size="small" icon="el-icon-upload2" @click="uploadDialogVisible = true">Excel 上传</el-button>
+    <el-button type="primary" size="small" icon="el-icon-plus" @click="openEdit(null)">新增预算</el-button>
+  </div>
+
+  <!-- 预算内表格 -->
+  <el-card class="table-card" shadow="hover">
+    <div class="card-header">
+      <h3>① 年度预算（預算內）</h3>
+      <el-tag>共 [[ budgetList.length ]] 條</el-tag>
+    </div>
+    <el-table :data="budgetList" border stripe size="small" v-loading="loading" height="560" @selection-change="handleSelection">
+      <el-table-column type="selection" width="45"></el-table-column>
+      <el-table-column label="預算編號" prop="budget_no" width="150" fixed>
+        <template slot-scope="scope">
+          <el-link type="primary" @click="openEdit(scope.row)">[[ scope.row.budget_no ]]</el-link>
+        </template>
+      </el-table-column>
+      <el-table-column label="類別" prop="type" width="80"></el-table-column>
+      <el-table-column label="預算部門代碼" prop="dept_code" width="110"></el-table-column>
+      <el-table-column label="預算負責人" prop="owners" width="160">
+        <template slot-scope="scope">
+          <span>[[ (scope.row.owners || []).map(o => o.label || o).join('、') ]]</span>
+        </template>
+      </el-table-column>
+      <el-table-column label="Material_Group" prop="material_group" width="120"></el-table-column>
+      <el-table-column label="Matrial_Type" prop="material_type" width="110"></el-table-column>
+      <el-table-column label="CUST" prop="cust" width="100"></el-table-column>
+      <el-table-column label="Category" prop="category" width="100"></el-table-column>
+      <el-table-column label="ProjectCode" prop="project_code" width="120"></el-table-column>
+      <el-table-column label="ProjectName" prop="project_name" width="160" show-overflow-tooltip></el-table-column>
+      <el-table-column label="單價(CNY)" prop="unit_price" width="100" align="right" header-align="center"></el-table-column>
+
+      <!-- 12 月数量 -->
+      <el-table-column label="1月数量" prop="qty_1" width="80" align="right"></el-table-column>
+      <el-table-column label="2月数量" prop="qty_2" width="80" align="right"></el-table-column>
+      <el-table-column label="3月数量" prop="qty_3" width="80" align="right"></el-table-column>
+      <el-table-column label="4月数量" prop="qty_4" width="80" align="right"></el-table-column>
+      <el-table-column label="5月数量" prop="qty_5" width="80" align="right"></el-table-column>
+      <el-table-column label="6月数量" prop="qty_6" width="80" align="right"></el-table-column>
+      <el-table-column label="7月数量" prop="qty_7" width="80" align="right"></el-table-column>
+      <el-table-column label="8月数量" prop="qty_8" width="80" align="right"></el-table-column>
+      <el-table-column label="9月数量" prop="qty_9" width="80" align="right"></el-table-column>
+      <el-table-column label="10月数量" prop="qty_10" width="85" align="right"></el-table-column>
+      <el-table-column label="11月数量" prop="qty_11" width="85" align="right"></el-table-column>
+      <el-table-column label="12月数量" prop="qty_12" width="85" align="right"></el-table-column>
+      <el-table-column label="總數量" width="90" align="right" header-align="center">
+        <template slot-scope="scope">
+          <strong>[[ sumQty(scope.row) ]]</strong>
+        </template>
+      </el-table-column>
+
+      <!-- 12 月金额 -->
+      <el-table-column label="1月金额" width="90" align="right">
+        <template slot-scope="scope">¥[[ amount(scope.row, 1) ]]</template>
+      </el-table-column>
+      <el-table-column label="2月金额" width="90" align="right">
+        <template slot-scope="scope">¥[[ amount(scope.row, 2) ]]</template>
+      </el-table-column>
+      <el-table-column label="3月金额" width="90" align="right">
+        <template slot-scope="scope">¥[[ amount(scope.row, 3) ]]</template>
+      </el-table-column>
+      <el-table-column label="4月金额" width="90" align="right">
+        <template slot-scope="scope">¥[[ amount(scope.row, 4) ]]</template>
+      </el-table-column>
+      <el-table-column label="5月金额" width="90" align="right">
+        <template slot-scope="scope">¥[[ amount(scope.row, 5) ]]</template>
+      </el-table-column>
+      <el-table-column label="6月金额" width="90" align="right">
+        <template slot-scope="scope">¥[[ amount(scope.row, 6) ]]</template>
+      </el-table-column>
+      <el-table-column label="7月金额" width="90" align="right">
+        <template slot-scope="scope">¥[[ amount(scope.row, 7) ]]</template>
+      </el-table-column>
+      <el-table-column label="8月金额" width="90" align="right">
+        <template slot-scope="scope">¥[[ amount(scope.row, 8) ]]</template>
+      </el-table-column>
+      <el-table-column label="9月金额" width="90" align="right">
+        <template slot-scope="scope">¥[[ amount(scope.row, 9) ]]</template>
+      </el-table-column>
+      <el-table-column label="10月金额" width="95" align="right">
+        <template slot-scope="scope">¥[[ amount(scope.row, 10) ]]</template>
+      </el-table-column>
+      <el-table-column label="11月金额" width="95" align="right">
+        <template slot-scope="scope">¥[[ amount(scope.row, 11) ]]</template>
+      </el-table-column>
+      <el-table-column label="12月金额" width="95" align="right">
+        <template slot-scope="scope">¥[[ amount(scope.row, 12) ]]</template>
+      </el-table-column>
+      <el-table-column label="總金額" width="100" align="right" header-align="center">
+        <template slot-scope="scope">
+          <strong class="row-amount">¥[[ totalAmount(scope.row) ]]</strong>
+        </template>
+      </el-table-column>
+      <el-table-column label="更正记录" prop="change_logs" width="100">
+        <template slot-scope="scope">
+          <el-button v-if="scope.row.revision_count" type="text" size="mini" @click="showChanges(scope.row)">查看([[ scope.row.revision_count ]])</el-button>
+          <span v-else>-</span>
+        </template>
+      </el-table-column>
+      <el-table-column label="操作" width="160" fixed="right">
+        <template slot-scope="scope">
+          <el-button type="text" size="mini" icon="el-icon-edit" @click="openEdit(scope.row)">编辑</el-button>
+          <el-button type="text" size="mini" icon="el-icon-delete" style="color:#F56C6C" @click="deleteRow(scope.row)">删除</el-button>
+        </template>
+      </el-table-column>
+    </el-table>
+  </el-card>
+
+  <!-- 预算外表格 -->
+  <el-card class="table-card out-table" shadow="hover">
+    <div class="card-header">
+      <h3>② 预算外登记（預算外）</h3>
+      <el-button type="success" size="small" icon="el-icon-plus" @click="openOutEdit(null)">+ 新增预算外</el-button>
+    </div>
+    <el-table :data="budgetOutList" border stripe size="small" v-loading="loadingOut" height="300">
+      <el-table-column label="預算編號" prop="budget_no" width="150" fixed></el-table-column>
+      <el-table-column label="類別" prop="type" width="80"></el-table-column>
+      <el-table-column label="預算部門代碼" prop="dept_code" width="110"></el-table-column>
+      <el-table-column label="預算負責人" prop="owners" width="160"></el-table-column>
+      <el-table-column label="Material_Group" prop="material_group" width="120"></el-table-column>
+      <el-table-column label="Matrial_Type" prop="material_type" width="110"></el-table-column>
+      <el-table-column label="CUST" prop="cust" width="100"></el-table-column>
+      <el-table-column label="Category" prop="category" width="100"></el-table-column>
+      <el-table-column label="ProjectCode" prop="project_code" width="120"></el-table-column>
+      <el-table-column label="ProjectName" prop="project_name" width="160" show-overflow-tooltip></el-table-column>
+      <el-table-column label="單價(CNY)" prop="unit_price" width="100"></el-table-column>
+      <el-table-column label="總數量" width="90" align="right">
+        <template slot-scope="scope">[[ sumQty(scope.row) ]]</template>
+      </el-table-column>
+      <el-table-column label="總金額" width="100" align="right">
+        <template slot-scope="scope">¥[[ totalAmount(scope.row) ]]</template>
+      </el-table-column>
+      <el-table-column label="操作" width="140" fixed="right">
+        <template slot-scope="scope">
+          <el-button type="text" size="mini" icon="el-icon-edit" @click="openOutEdit(scope.row)">编辑</el-button>
+          <el-button type="text" size="mini" icon="el-icon-delete" style="color:#F56C6C" @click="deleteOutRow(scope.row)">删除</el-button>
+        </template>
+      </el-table-column>
+    </el-table>
+  </el-card>
+
+  <!-- 编辑弹窗 -->
+  <el-dialog :visible.sync="editDialogVisible" :title="isEdit ? '编辑预算' : '新增预算'" width="900px" top="5vh" @close="resetForm">
+    <el-form :model="form" :rules="formRules" ref="budgetForm" label-width="140px" size="small">
+      <el-row :gutter="16">
+        <el-col :span="12">
+          <el-form-item label="預算編號" prop="budget_no">
+            <el-input v-model="form.budget_no" :disabled="isEdit"></el-input>
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item label="類別" prop="type">
+            <el-select v-model="form.type" style="width:100%">
+              <el-option v-for="t in typeOptions" :key="t" :label="t" :value="t"></el-option>
+            </el-select>
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item label="預算部門代碼" prop="dept_code">
+            <el-input v-model="form.dept_code"></el-input>
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item label="Matrial_Type" prop="material_type">
+            <el-select v-model="form.material_type" filterable style="width:100%" @change="onMtChange">
+              <el-option v-for="m in matTypeOptions" :key="m" :label="m" :value="m"></el-option>
+            </el-select>
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item label="Material_Group">
+            <el-input v-model="form.material_group" disabled placeholder="自动带出"></el-input>
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item label="CUST" prop="cust">
+            <el-input v-model="form.cust"></el-input>
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item label="Category" prop="category">
+            <el-input v-model="form.category"></el-input>
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item label="ProjectCode" prop="project_code">
+            <el-input v-model="form.project_code"></el-input>
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item label="ProjectName" prop="project_name">
+            <el-input v-model="form.project_name"></el-input>
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item label="單價(CNY)" prop="unit_price">
+            <el-input v-model.number="form.unit_price"></el-input>
+          </el-form-item>
+        </el-col>
+      </el-row>
+
+      <!-- 12 月数量 -->
+      <el-divider content-position="left">12 月数量</el-divider>
+      <el-row :gutter="8">
+        <el-col :span="4" v-for="n in 12" :key="n">
+          <el-form-item :label="n + '月'" label-width="42px">
+            <el-input-number v-model="form['qty_' + n]" :min="0" :controls="false" size="small" style="width:100%"></el-input-number>
+          </el-form-item>
+        </el-col>
+      </el-row>
+
+      <!-- 负责人穿梭框 -->
+      <el-divider content-position="left">預算負責人（穿梭框多选）</el-divider>
+      <el-transfer
+        class="transfer-box"
+        v-model="form._owner_keys"
+        :data="ownerTransferData"
+        filterable
+        filter-placeholder="搜索账号/姓名"
+        :titles="['可選賬號', '已選負責人']"
+        :props="{ key: 'key', label: 'label' }">
+      </el-transfer>
+      <div class="dialog-footer-tip">格式：英文名（账号），数据来自 /Budget6417/api/owner-map/</div>
+    </el-form>
+    <span slot="footer" class="dialog-footer">
+      <el-button size="small" @click="editDialogVisible = false">取 消</el-button>
+      <el-button size="small" type="primary" :loading="submitLoading" @click="submitForm">确 定</el-button>
+    </span>
+  </el-dialog>
+
+  <!-- 上传弹窗 -->
+  <el-dialog :visible.sync="uploadDialogVisible" title="Excel 上传" width="520px">
+    <el-upload
+      class="upload-area"
+      drag
+      action="/Budget6417/api/budget/upload/"
+      :headers="{ 'X-CSRFToken': csrfToken }"
+      :auto-upload="true"
+      :on-success="onUploadSuccess"
+      :on-error="onUploadError"
+      :show-file-list="true"
+      accept=".xlsx,.xls">
+      <i class="el-icon-upload"></i>
+      <div class="el-upload__text">将 Excel 文件拖到此处，或 <em>点击上传</em></div>
+      <div slot="tip" class="el-upload__tip">支持 .xlsx / .xls 格式</div>
+    </el-upload>
+    <div style="margin-top:12px;">
+      <el-button type="text" size="small" @click="downloadTemplate">📥 下载模板</el-button>
+    </div>
+    <span slot="footer">
+      <el-button size="small" @click="uploadDialogVisible = false">关闭</el-button>
+    </span>
+  </el-dialog>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'download_UPK/vue@2.6.10/dist/vue.js' %}"></script>
+<script src="{% static 'download_UPK/element-ui@2.12.0/lib/index.js' %}"></script>
+<script src="{% static 'js/axios.min.js' %}"></script>
+<script>
+if (window.Vue && window.ELEMENT) { Vue.use(ELEMENT); }
+
+var QTY_KEYS = Array.from({length: 12}, function(_, i) { return 'qty_' + (i + 1); });
+function mg_of(mt) {
+  if (!mt) return '';
+  var map = {
+    'IC': 'IC', 'IC1': 'IC', 'IC2': 'IC',
+    'MT': 'MT', 'MT1': 'MT', 'MT2': 'MT',
+    'SKD': 'SKD', 'SKD1': 'SKD',
+    'PWB': 'PWB', 'PCB': 'PCB',
+    'MOLD': 'MOLD', 'ASSY': 'ASSY', 'PKG': 'PKG', 'TEST': 'TEST',
+  };
+  return map[mt] || (mt ? mt.split('-')[0] : '');
+}
+
+new Vue({
+  el: '#app',
+  delimiters: ['[[', ']]'],
+  data: function() {
+    return {
+      csrfToken: '{{ csrf_token }}',
+      loading: false, loadingOut: false, submitLoading: false,
+      budgetList: [], budgetOutList: [], machineList: [],
+      typeOptions: ['预算内', '预算外', '专项', '临时'],
+      matTypeOptions: ['IC','IC1','IC2','MT','MT1','MT2','SKD','SKD1','PWB','PCB','MOLD','ASSY','PKG','TEST'],
+      ownerTransferData: [],
+      search: { keyword: '', cust: '', type: '', dept: '', category: '', machine: '' },
+      editDialogVisible: false, uploadDialogVisible: false, isEdit: false,
+      form: this._emptyForm(),
+      formRules: {
+        budget_no: [{ required: true, message: '请输入預算編號', trigger: 'blur' }],
+        type: [{ required: true, message: '请选择類別', trigger: 'change' }],
+        dept_code: [{ required: true, message: '请输入預算部門代碼', trigger: 'blur' }],
+        material_type: [{ required: true, message: '请选择 Matrial_Type', trigger: 'change' }],
+        cust: [{ required: true, message: '请输入 CUST', trigger: 'blur' }],
+        unit_price: [{ required: true, message: '请输入單價', trigger: 'blur' }],
+      },
+      selectedRows: [],
+    };
+  },
+  methods: {
+    _emptyForm: function() {
+      var f = { budget_no: '', type: '预算内', dept_code: '', material_type: '', material_group: '',
+        cust: '', category: '', project_code: '', project_name: '', unit_price: 0,
+        _owner_keys: [], _owners: [], revision_count: 0, change_logs: [] };
+      QTY_KEYS.forEach(function(k){ f[k] = 0; });
+      return f;
+    },
+    sumQty: function(row) { return QTY_KEYS.reduce(function(s, k){ return s + (Number(row[k]) || 0); }, 0); },
+    amount: function(row, month) {
+      var q = Number(row['qty_' + month]) || 0, p = Number(row.unit_price) || 0;
+      return (q * p).toFixed(2);
+    },
+    totalAmount: function(row) {
+      var s = 0; QTY_KEYS.forEach(function(k){ s += (Number(row[k]) || 0); });
+      return (s * (Number(row.unit_price) || 0)).toFixed(2);
+    },
+    fetchData: function() {
+      var self = this;
+      this.loading = true;
+      axios.get('/Budget6417/api/budget/', { params: this.search })
+        .then(function(res){ self.budgetList = res.data.results || res.data || []; })
+        .catch(function(err){ ElementUI.Message.error((err.response && err.response.data && err.response.data.error) || '获取预算失败'); })
+        .finally(function(){ self.loading = false; });
+      this.loadingOut = true;
+      axios.get('/Budget6417/api/budget-out/')
+        .then(function(res){ self.budgetOutList = res.data.results || res.data || []; })
+        .catch(function(){})
+        .finally(function(){ self.loadingOut = false; });
+    },
+    fetchLookup: function() {
+      var self = this;
+      axios.get('/Budget6417/api/machine/')
+        .then(function(res){ self.machineList = res.data.results || res.data || []; })
+        .catch(function(){});
+      axios.get('/Budget6417/api/owner-map/')
+        .then(function(res){
+          var list = res.data.results || res.data || [];
+          var mapped = list.map(function(o){ return {
+            key: o.account || o.owner || o.id,
+            label: (o.name || o.owner || 'Unknown') + '（' + (o.account || o.owner || '') + '）'
+          }; });
+          self.ownerTransferData = mapped.length ? mapped : self._demoOwners();
+        })
+        .catch(function(){ self.ownerTransferData = self._demoOwners(); });
+    },
+    _demoOwners: function() {
+      return [
+        { key: 'alice', label: 'Alice Wong（alice）' },
+        { key: 'bob',   label: 'Bob Chen（bob）' },
+        { key: 'carol', label: 'Carol Lin（carol）' },
+        { key: 'david', label: 'David Wang（david）' },
+        { key: 'emma',  label: 'Emma Chang（emma）' },
+        { key: 'frank', label: 'Frank Liu（frank）' },
+        { key: 'grace', label: 'Grace Tsai（grace）' },
+        { key: 'henry', label: 'Henry Yang（henry）' },
+        { key: 'iris',  label: 'Iris Ko（iris）' },
+        { key: 'jack',  label: 'Jack Hu（jack）' },
+      ];
+    },
+    resetSearch: function() {
+      this.search = { keyword: '', cust: '', type: '', dept: '', category: '', machine: '' };
+      this.fetchData();
+    },
+    openEdit: function(row) {
+      var self = this;
+      this.isEdit = !!row;
+      if (row) {
+        var src = JSON.parse(JSON.stringify(row));
+        this.form = Object.assign(this._emptyForm(), src);
+        this.form._owner_keys = (src.owners || []).map(function(o){ return typeof o === 'string' ? o : (o.account || o.key || o.id); });
+        this.onMtChange();
+      } else {
+        this.form = this._emptyForm();
+        axios.get('/Budget6417/api/budget/preview-no/').then(function(res){
+          if (res.data && res.data.next_no) self.form.budget_no = res.data.next_no;
+        }).catch(function(){});
+      }
+      this.editDialogVisible = true;
+      this.$nextTick(function(){ if (self.$refs.budgetForm) self.$refs.budgetForm.clearValidate(); });
+    },
+    openOutEdit: function(row) {
+      this.isEdit = !!row;
+      if (row) {
+        var src = JSON.parse(JSON.stringify(row));
+        this.form = Object.assign(this._emptyForm(), src);
+      } else {
+        this.form = this._emptyForm();
+        this.form.type = '预算外';
+      }
+      this.editDialogVisible = true;
+    },
+    resetForm: function() { this.form = this._emptyForm(); this.isEdit = false; },
+    onMtChange: function() { this.form.material_group = mg_of(this.form.material_type); },
+    submitForm: function() {
+      var self = this;
+      this.$refs.budgetForm.validate(function(valid){
+        if (!valid) return;
+        self.submitLoading = true;
+        var owners = self.form._owner_keys.map(function(k){
+          var found = self.ownerTransferData.find(function(o){ return o.key === k; });
+          return found ? found.label : k;
+        });
+        var payload = Object.assign({}, self.form, { owners: owners, material_group: mg_of(self.form.material_type) });
+        delete payload._owner_keys; delete payload._owners; delete payload.revision_count; delete payload.change_logs;
+        var url = '/Budget6417/api/budget/', method = 'post';
+        if (self.isEdit && self.form.id) { url += self.form.id + '/'; method = 'put'; }
+        axios({ url: url, method: method, data: payload, headers: { 'X-CSRFToken': self.csrfToken } })
+          .then(function(){ ElementUI.Message.success(self.isEdit ? '更新成功' : '新增成功'); self.editDialogVisible = false; self.fetchData(); })
+          .catch(function(err){ ElementUI.Message.error((err.response && err.response.data && err.response.data.error) || '提交失败'); })
+          .finally(function(){ self.submitLoading = false; });
+      });
+    },
+    deleteRow: function(row) {
+      var self = this;
+      ElementUI.$confirm('確定要刪除此預算嗎？', '提示', { type: 'warning' })
+        .then(function(){ return axios.delete('/Budget6417/api/budget/' + row.id + '/', { headers: { 'X-CSRFToken': self.csrfToken } }); })
+        .then(function(){ ElementUI.Message.success('已刪除'); self.fetchData(); })
+        .catch(function(){});
+    },
+    deleteOutRow: function(row) {
+      var self = this;
+      ElementUI.$confirm('確定要刪除此預算外記錄嗎？', '提示', { type: 'warning' })
+        .then(function(){ return axios.delete('/Budget6417/api/budget-out/' + row.id + '/', { headers: { 'X-CSRFToken': self.csrfToken } }); })
+        .then(function(){ ElementUI.Message.success('已刪除'); self.fetchData(); })
+        .catch(function(){});
+    },
+    showChanges: function(row) { ElementUI.Message.info((row.change_logs || []).join('\n') || '暂无更正记录'); },
+    handleSelection: function(rows) { this.selectedRows = rows; },
+    onUploadSuccess: function(res) {
+      ElementUI.Message.success('上传成功：导入 ' + (res.imported || 0) + ' 条，失败 ' + (res.failed || 0) + ' 条');
+      this.fetchData();
+    },
+    onUploadError: function(err) { ElementUI.Message.error('上传失败：' + (err.response && err.response.data && err.response.data.error || '未知错误')); },
+    downloadTemplate: function() { window.open('/Budget6417/api/budget/upload/template/'); },
+    mounted: function() { this.fetchData(); this.fetchLookup(); },
+  },
+});
+</script>
+{% endblock %}

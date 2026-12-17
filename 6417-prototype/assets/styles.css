@@ -264,6 +264,272 @@ tbody tr.total-row td { border-top: 2px solid #c8d6ee; }
   background: #eef1f6; padding: 1px 6px; border-radius: 3px; margin-left: 4px;
 }
 
+/* ---------- 编码与胶囊 ---------- */
+.code {
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 11.5px; letter-spacing: -.2px; white-space: nowrap;
+  background: #f1f4fa; color: #22314d; padding: 1px 5px; border-radius: 3px;
+}
+.code-example {
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 19px; font-weight: 700; letter-spacing: .5px;
+  color: var(--accent); background: var(--accent-soft);
+  border: 1px dashed #b9d0f7; border-radius: 7px;
+  padding: 14px 18px; text-align: center;
+}
+.phase-chip {
+  display: inline-block; font-size: 11px; white-space: nowrap;
+  background: #eef1f6; color: #46536b;
+  border-radius: 11px; padding: 1.5px 9px; margin: 2px 3px 2px 0;
+}
+.phase-chip b { color: var(--accent); }
+.admin-badge {
+  display: inline-block; font-size: 11px; font-weight: 700; white-space: nowrap;
+  background: #fff5e5; color: var(--warn); border: 1px solid #f4dfb4;
+  border-radius: 4px; padding: 3px 9px;
+}
+
+/* ---------- 手动录入说明块 ---------- */
+.manual-box {
+  border: 1px dashed #c3cddd; border-radius: 8px;
+  background: #fbfcfe; padding: 16px 18px; height: 100%;
+}
+.manual-box .mb-title { font-size: 13.5px; font-weight: 700; margin-bottom: 7px; }
+.manual-box p { font-size: 12.5px; line-height: 1.75; color: #46536b; margin-bottom: 12px; }
+
+/* ---------- 配置内部 tab ---------- */
+.cfg-tabs {
+  display: flex; gap: 6px; flex-wrap: wrap;
+  border-bottom: 1px solid var(--rule); margin-bottom: 16px;
+}
+.cfg-tab {
+  padding: 9px 15px; font-size: 13px; font-family: inherit;
+  border: 1px solid var(--rule); border-bottom: none;
+  background: #fff; color: var(--muted); cursor: pointer;
+  border-radius: 6px 6px 0 0; margin-bottom: -1px;
+}
+.cfg-tab:hover { color: var(--ink); }
+.cfg-tab.on {
+  color: var(--accent); font-weight: 700;
+  background: var(--accent-soft); border-color: #cddffa;
+}
+
+/* ---------- 弹窗 ---------- */
+.modal { position: fixed; inset: 0; z-index: 60; display: none; }
+.modal.show { display: block; }
+.modal-mask { position: absolute; inset: 0; background: rgba(16,22,34,.45); }
+.modal-box {
+  position: relative; margin: 56px auto;
+  width: min(780px, calc(100% - 32px));
+  max-height: calc(100vh - 112px);
+  background: var(--bg2); border-radius: 8px;
+  box-shadow: 0 18px 50px rgba(10,20,40,.24);
+  display: flex; flex-direction: column;
+}
+.modal-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 18px; border-bottom: 1px solid var(--rule);
+}
+.modal-head h3 { font-size: 14.5px; font-weight: 700; }
+.modal-x {
+  border: 0; background: transparent; cursor: pointer;
+  font-size: 20px; line-height: 1; color: var(--muted);
+}
+.modal-x:hover { color: var(--ink); }
+.modal-body { padding: 18px; overflow: auto; }
+.modal-body .field label { margin-bottom: 5px; }
+.modal-foot {
+  padding: 12px 18px; border-top: 1px solid var(--rule);
+  display: flex; justify-content: flex-end; gap: 8px; background: #fbfcfe;
+  border-radius: 0 0 8px 8px;
+}
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 13px 16px; }
+.form-grid .full { grid-column: 1 / -1; }
+.req-star { color: var(--bad); }
+.field input.ro, .field select:disabled { background: #f1f4fa; color: #46536b; cursor: not-allowed; }
+.ro-box {
+  padding: 7px 10px; font-size: 13px; color: #46536b;
+  background: #f1f4fa; border: 1px solid var(--rule); border-radius: 5px;
+  min-height: 33px;
+}
+
+/* ---------- 枚举分布统计 ---------- */
+.stat-block { border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; }
+.stat-line {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 14px;
+  padding: 10px 14px; border-bottom: 1px solid #eef1f6; font-size: 12.5px;
+}
+.stat-line:last-child { border-bottom: none; }
+.stat-line:nth-child(odd) { background: #fbfcfe; }
+.sl-name { flex: 0 0 132px; font-weight: 700; color: var(--ink); }
+.sl-item { display: inline-flex; align-items: center; gap: 5px; color: #46536b; white-space: nowrap; }
+.sl-item b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: #c3cddd; }
+.dot.green { background: var(--ok); }
+.dot.amber { background: var(--warn); }
+.dot.red { background: var(--bad); }
+.dot.gray { background: #c3cddd; }
+
+/* ---------- 分组表头（費用比較） ---------- */
+thead tr.grp-row th.grp { text-align: center; color: var(--ink); background: #eef2f9; font-size: 12px; letter-spacing: .3px; }
+thead tr.grp-row th.grp-u { background: #eaf3ff; color: #2459bb; }
+thead tr.grp-row th.grp-r { background: #fff4e8; color: #9a5b06; }
+thead th.gap { width: 8px; min-width: 8px; padding: 0; background: var(--bg); border-bottom: none; }
+tbody td.gap { width: 8px; padding: 0; }
+
+/* ---------- 身份徽标 ---------- */
+.role-badge {
+  display: inline-block; font-size: 11px; font-weight: 600; white-space: nowrap;
+  background: rgba(22,163,74,.16); color: #7ce3a6; border: 1px solid rgba(124,227,166,.35);
+  padding: 3px 9px; border-radius: 4px;
+}
+
+/* ---------- 表格内填写 ---------- */
+.cell-input {
+  width: 74px; padding: 4px 6px; font-size: 12.5px; font-family: inherit;
+  text-align: right; color: var(--ink); background: #fff;
+  border: 1px solid var(--accent); border-radius: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.cell-input:focus { outline: none; box-shadow: 0 0 0 3px rgba(47,109,222,.16); }
+tr.row-locked td { background: #fafbfd; color: var(--muted); }
+
+/* ---------- 推估版本列表 ---------- */
+.hist-list { max-height: 232px; overflow-y: auto; margin-bottom: 6px; }
+.hist-item {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 7px 0; border-bottom: 1px solid var(--rule); font-size: 12.5px;
+}
+.hist-item.cur {
+  border: 1px solid #b9d0f7; background: var(--accent-soft);
+  border-radius: 5px; padding: 8px 10px; margin-top: 6px;
+}
+
+/* 内部评审页：概览 / 需求确认 —— 正式开发不对外展示，仅隐藏入口，代码保留 */
+.nav-internal { display: none !important; }
+
+/* ---------- 预算宽表（单价 + 12 月数量 + 总数量 + 12 月金额） ---------- */
+.bd-wrap { max-height: 560px; overflow: auto; }
+.bd-table { border-collapse: separate; border-spacing: 0; }
+.bd-table th, .bd-table td { white-space: nowrap; font-size: 12.5px; padding: 6px 8px; }
+.bd-table thead th {
+  position: sticky; top: 0; z-index: 3; background: var(--bg2);
+  border-bottom: 1px solid var(--rule);
+}
+.bd-table thead tr:nth-child(2) th { top: 32px; z-index: 2; }
+.bd-table th.grp-qty { background: var(--bg); }
+.bd-table th.grp-amt { background: var(--accent-soft); }
+.bd-table th.grp-total, .bd-table td.grp-total { background: var(--bg); font-weight: 700; }
+.bd-table td.grp-total { border-left: 2px solid var(--rule); border-right: 2px solid var(--rule); }
+.bd-table .sticky-col {
+  position: sticky; left: 0; z-index: 2; background: var(--bg2);
+  border-right: 1px solid var(--rule);
+}
+.bd-table thead .sticky-col { z-index: 4; }
+.bd-table .sticky-right { position: sticky; right: 0; z-index: 2; background: var(--bg2); }
+.bd-table tbody tr:hover td { background: var(--accent-soft); }
+
+/* ---------- 明细宽表（22 列） ---------- */
+.dt-wrap { max-height: 520px; overflow: auto; }
+.dt-table th, .dt-table td { white-space: nowrap; font-size: 12px; padding: 6px 8px; }
+
+/* ---------- 穿梭框（预算负责人多选） ---------- */
+.transfer { display: grid; grid-template-columns: 1fr 62px 1fr; gap: 8px; }
+.tf-col { border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; background: #fff; }
+.tf-hd {
+  padding: 7px 10px; background: var(--bg); border-bottom: 1px solid var(--rule);
+  font-size: 12px; font-weight: 700; color: var(--muted);
+  display: flex; justify-content: space-between; align-items: center;
+}
+.tf-hd .tf-n { font-weight: 600; color: var(--accent); }
+.tf-search { padding: 6px; border-bottom: 1px solid var(--rule); }
+.tf-search input {
+  width: 100%; padding: 5px 7px; font-size: 12px;
+  border: 1px solid var(--rule); border-radius: 4px; font-family: inherit;
+}
+.tf-search input:focus { outline: none; border-color: var(--accent); }
+.tf-list { height: 150px; overflow-y: auto; padding: 4px; }
+.tf-item {
+  padding: 5px 8px; font-size: 12.5px; border-radius: 4px; cursor: pointer;
+  display: flex; justify-content: space-between; gap: 6px; align-items: center;
+}
+.tf-item:hover { background: var(--accent-soft); }
+.tf-item .acc { color: var(--muted); font-size: 11.5px; font-family: Consolas, monospace; }
+.tf-item.on { background: var(--accent-soft); }
+.tf-ops { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; }
+.tf-hint { font-size: 10.5px; color: var(--muted); text-align: center; line-height: 1.3; }
+.tf-btn {
+  width: 30px; height: 26px; border: 1px solid var(--rule); background: var(--bg2);
+  border-radius: 4px; cursor: pointer; font-size: 15px; color: var(--accent); line-height: 1;
+}
+.tf-btn:hover { background: var(--accent-soft); border-color: var(--accent); }
+.tf-empty { font-size: 12px; color: var(--muted); text-align: center; padding: 40px 0; }
+
+/* ---------- 预算弹窗：12 个月数量格 ---------- */
+.mm-months { border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; }
+.mm-grid {
+  display: grid; grid-template-columns: 52px 1fr 1fr;
+  font-size: 12.5px;
+}
+.mm-grid > div {
+  padding: 6px 8px; border-bottom: 1px solid var(--rule);
+  display: flex; align-items: center;
+}
+.mm-grid .mm-hd {
+  background: var(--bg); font-weight: 700; color: var(--muted); font-size: 12px;
+}
+.mm-grid .mm-lb { color: var(--muted); }
+.mm-grid input.cell-input { width: 100%; padding: 4px 6px; border: 1px solid var(--rule); border-radius: 4px; text-align: right; font-family: inherit; font-size: 12.5px; }
+.mm-grid input.cell-input:focus { outline: none; border-color: var(--accent); }
+.mm-grid .mm-amt { justify-content: flex-end; color: var(--muted); font-variant-numeric: tabular-nums; }
+.mm-total {
+  margin-top: 10px; padding: 10px 12px; background: var(--accent-soft);
+  border-radius: 6px; font-size: 13px;
+}
+.mm-total strong { font-size: 15px; }
+.mm-total .sep { color: var(--rule); margin: 0 10px; }
+
+/* ---------- 配置分组小标题 ---------- */
+.sub-title {
+  font-size: 13px; font-weight: 700; color: var(--ink);
+  margin: 6px 0 10px; padding-left: 9px;
+  border-left: 3px solid var(--accent);
+}
+
+/* ---------- 推估版本矩阵 ---------- */
+.col-cur { background: var(--accent-soft); }
+.col-focus { background: var(--accent-soft); font-weight: 700; }
+td.col-cur, td.col-focus { border-left: 1px solid var(--rule); border-right: 1px solid var(--rule); }
+.hist-item { cursor: pointer; }
+.hist-item:hover { background: var(--bg); }
+
+/* ---------- 推估宽表：版本列组 ---------- */
+.est-wrap { max-height: 520px; overflow: auto; }
+.est-table { border-collapse: separate; border-spacing: 0; }
+.est-table th, .est-table td { white-space: nowrap; }
+.est-table thead th {
+  position: sticky; top: 0; z-index: 2; background: var(--bg2);
+  border-bottom: 1px solid var(--rule);
+}
+.est-table thead tr:nth-child(2) th { top: 37px; font-size: 12px; color: var(--muted); }
+.est-table th.est-ver {
+  background: var(--bg); text-align: center; font-size: 12.5px;
+  border-left: 2px solid var(--rule);
+}
+.est-table th.est-ver.cur { background: var(--accent-soft); color: var(--accent); }
+.est-table th.est-ver a { cursor: pointer; text-decoration: none; color: inherit; }
+.est-table th.est-ver a:hover { text-decoration: underline; }
+.est-table td.est-edit { background: var(--accent-soft); }
+.est-table td, .est-table th { border-left: 1px solid transparent; }
+.est-table td[rowspan], .est-table th[rowspan] { vertical-align: middle; }
+
+/* ---------- 表单 textarea ---------- */
+.field textarea {  width: 100%; padding: 7px 10px; font-size: 13px; font-family: inherit;
+  border: 1px solid var(--rule); border-radius: 5px;
+  background: #fff; color: var(--ink); resize: vertical;
+}
+.field textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(47,109,222,.1); }
+
 /* 响应式 */
 @media (max-width: 1100px) {
   .cols { grid-template-columns: 1fr; }
@@ -278,6 +544,8 @@ tbody tr.total-row td { border-top: 2px solid #c8d6ee; }
   .content { padding: 14px 14px 40px; }
   .pgbar { padding: 11px 14px; }
   .filters { grid-template-columns: 1fr; }
+  .form-grid { grid-template-columns: 1fr; }
+  .modal-box { margin: 20px auto; max-height: calc(100vh - 40px); }
   table { min-width: 760px; }
 }
 

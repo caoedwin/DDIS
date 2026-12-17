@@ -1,0 +1,256 @@
+{% extends 'base.html' %}
+{% load staticfiles %}
+{% block title %}月度推估 - Budget6417{% endblock %}
+
+{% block css %}
+<style>
+.budget6417-page { padding: 12px; }
+.budget6417-page .header-bar { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+.budget6417-page .version-group { background: var(--el-fill-color-lighter); }
+.budget6417-page .version-current { background: rgba(64,158,255,0.08); }
+.budget6417-page .version-hint { font-size: 12px; color: #909399; padding: 4px 8px; }
+.budget6417-page .cancel-mark { color: #F56C6C; font-weight: bold; }
+.budget6417-page .estimate-input { width: 70px; }
+.budget6417-page .version-info-row { font-size: 12px; color: #909399; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="budget6417-page" id="app">
+
+  <!-- 顶部操作栏 -->
+  <div class="header-bar">
+    <span>报表月份：</span>
+    <el-date-picker v-model="reportMonth" type="month" value-format="yyyy-MM" placeholder="选择月份" size="small" @change="onReportMonthChange"></el-date-picker>
+    <el-tag size="small">当前月 = 第 [[ currentVersionNo ]] 次推估</el-tag>
+    <div style="flex:1"></div>
+    <el-button size="small" icon="el-icon-plus" @click="openVersionDialog">+ 新增版本</el-button>
+    <el-button type="primary" size="small" icon="el-icon-check" :loading="saveLoading" @click="saveCurrentVersion">保存当次推估</el-button>
+  </div>
+
+  <!-- 版本列表 -->
+  <el-table :data="versionList" border stripe size="small" v-loading="versionLoading" height="220">
+    <el-table-column label="版本序号" prop="version_no" width="100">
+      <template slot-scope="scope">
+        <el-tag :type="scope.row.is_current ? 'primary' : ''">第 [[ scope.row.version_no ]] 次</el-tag>
+      </template>
+    </el-table-column>
+    <el-table-column label="月份" prop="month" width="120"></el-table-column>
+    <el-table-column label="推估人" prop="estimator" width="120"></el-table-column>
+    <el-table-column label="推估日期" prop="created_at" width="160"></el-table-column>
+    <el-table-column label="说明" prop="remark" show-overflow-tooltip></el-table-column>
+    <el-table-column label="状态" width="120">
+      <template slot-scope="scope">
+        <el-tag v-if="scope.row.is_current" type="success">可编辑</el-tag>
+        <el-tag v-else>已归档</el-tag>
+      </template>
+    </el-table-column>
+    <el-table-column label="操作" width="120" fixed="right">
+      <template slot-scope="scope">
+        <el-button type="text" size="mini" @click="loadVersion(scope.row)">展开</el-button>
+      </template>
+    </el-table-column>
+  </el-table>
+
+  <el-divider></el-divider>
+
+  <!-- 主表格：固定列 + 版本列组（倒序） -->
+  <el-card shadow="hover">
+    <div slot="header">
+      <span>预估明细 · 点击版本序号切换展示（当前显示：第 [[ activeVersion ? activeVersion.version_no : currentVersionNo ]] 次）</span>
+    </div>
+    <el-table :data="estimateRows" border stripe size="small" v-loading="rowsLoading" height="600">
+      <!-- 固定列 -->
+      <el-table-column label="預算編號" prop="budget_no" width="150" fixed></el-table-column>
+      <el-table-column label="CUST" prop="cust" width="100"></el-table-column>
+      <el-table-column label="Category" prop="category" width="100"></el-table-column>
+      <el-table-column label="ProjectCode" prop="project_code" width="120"></el-table-column>
+      <el-table-column label="ProjectName" prop="project_name" width="160" show-overflow-tooltip></el-table-column>
+      <el-table-column label="Material_Group" prop="material_group" width="120"></el-table-column>
+      <el-table-column label="Matrial_Type" prop="material_type" width="110"></el-table-column>
+      <el-table-column label="單價" prop="unit_price" width="90" align="right"></el-table-column>
+
+      <!-- 动态版本列组 -->
+      <template v-for="ver in sortedVersions">
+        <el-table-column :key="'g-' + ver.version_no" :label="'第 ' + ver.version_no + ' 次 (' + ver.month + ')'" align="center">
+          <el-table-column :key="'q-' + ver.version_no + '-cancel'" label="是否取消" width="90">
+            <template slot-scope="scope">
+              <el-tag v-if="scope.row.versions && scope.row.versions[ver.version_no] && scope.row.versions[ver.version_no].cancelled" type="danger">取消</el-tag>
+              <span v-else>-</span>
+            </template>
+          </el-table-column>
+          <!-- 12 月数量 -->
+          <el-table-column v-for="m in 12" :key="'q-' + ver.version_no + '-' + m" :label="m + '月'">
+            <template slot-scope="scope">
+              <el-input-number
+                v-if="ver.is_current"
+                :value="scope.row.versions && scope.row.versions[ver.version_no] && scope.row.versions[ver.version_no]['qty_' + m]"
+                :controls="false" size="small" class="estimate-input"
+                @change="updateQty(scope.row, ver.version_no, m, $event)">
+              </el-input-number>
+              <span v-else>[[ (scope.row.versions && scope.row.versions[ver.version_no] && scope.row.versions[ver.version_no]['qty_' + m]) || '' ]]</span>
+            </template>
+          </el-table-column>
+          <el-table-column :key="'q-' + ver.version_no + '-info'" label="推估人/日期" width="160">
+            <template slot-scope="scope">
+              <span class="version-info-row">[[ scope.row.versions && scope.row.versions[ver.version_no] ? (scope.row.versions[ver.version_no].estimator + ' / ' + scope.row.versions[ver.version_no].created_at) : '-' ]]</span>
+            </template>
+          </el-table-column>
+        </el-table-column>
+      </template>
+    </el-table>
+  </el-card>
+
+  <!-- 新增版本弹窗 -->
+  <el-dialog :visible.sync="versionDialogVisible" title="新增推估版本" width="480px">
+    <el-form label-width="100px" size="small">
+      <el-form-item label="月份">
+        <el-date-picker v-model="newVersion.month" type="month" value-format="yyyy-MM" style="width:100%"></el-date-picker>
+      </el-form-item>
+      <el-form-item label="推估人">
+        <el-input v-model="newVersion.estimator" placeholder="默认当前登录用户"></el-input>
+      </el-form-item>
+      <el-form-item label="说明">
+        <el-input v-model="newVersion.remark" type="textarea" :rows="2"></el-input>
+      </el-form-item>
+    </el-form>
+    <span slot="footer">
+      <el-button size="small" @click="versionDialogVisible = false">取消</el-button>
+      <el-button size="small" type="primary" :loading="newVersionLoading" @click="createNewVersion">创建</el-button>
+    </span>
+  </el-dialog>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'download_UPK/vue@2.6.10/dist/vue.js' %}"></script>
+<script src="{% static 'download_UPK/element-ui@2.12.0/lib/index.js' %}"></script>
+<script src="{% static 'js/axios.min.js' %}"></script>
+<script>
+if (window.Vue && window.ELEMENT) Vue.use(ELEMENT);
+
+new Vue({
+  el: '#app',
+  delimiters: ['[[', ']]'],
+  data: function() {
+    return {
+      csrfToken: '{{ csrf_token }}',
+      reportMonth: this._defaultMonth(),
+      currentVersionNo: 1,
+      activeVersion: null,
+
+      versionList: [],
+      sortedVersions: [],  // 倒序
+      estimateRows: [],
+
+      versionLoading: false,
+      rowsLoading: false,
+      saveLoading: false,
+      newVersionLoading: false,
+      versionDialogVisible: false,
+      newVersion: { month: '', estimator: '', remark: '' },
+    };
+  },
+
+  methods: {
+    _defaultMonth: function() {
+      var d = new Date();
+      var y = d.getFullYear();
+      var m = String(d.getMonth() + 1).padStart(2, '0');
+      return y + '-' + m;
+    },
+
+    onReportMonthChange: function() { this.fetchAll(); },
+
+    fetchAll: function() {
+      this.fetchVersions();
+      this.fetchRows();
+    },
+
+    fetchVersions: function() {
+      var vm = this;
+      this.versionLoading = true;
+      axios.get('/Budget6417/api/estimate-version/', { params: { month: this.reportMonth } })
+        .then(function(res) {
+          vm.versionList = res.data.results || res.data || [];
+          // 用 slice 代替 [...vm.versionList] 扩展运算符
+          var copy = vm.versionList.slice();
+          copy.sort(function(a, b) { return b.version_no - a.version_no; });
+          vm.sortedVersions = copy;
+          // 用 for 循环代替 find(v => v.is_current)
+          var cur = null;
+          for (var i = 0; i < vm.versionList.length; i++) {
+            if (vm.versionList[i].is_current) { cur = vm.versionList[i]; break; }
+          }
+          vm.currentVersionNo = cur ? cur.version_no : (vm.sortedVersions[0] ? vm.sortedVersions[0].version_no : 1);
+          vm.activeVersion = cur || vm.sortedVersions[0] || null;
+        })
+        .catch(function(err) { ElementUI.Message.error((err.response && err.response.data && err.response.data.error) || '获取版本失败'); })
+        .finally(function() { vm.versionLoading = false; });
+    },
+
+    fetchRows: function() {
+      var vm = this;
+      this.rowsLoading = true;
+      axios.get('/Budget6417/api/estimate-row/', { params: { month: this.reportMonth } })
+        .then(function(res) {
+          vm.estimateRows = res.data.results || res.data || [];
+        })
+        .catch(function(err) { ElementUI.Message.error((err.response && err.response.data && err.response.data.error) || '获取推估明细失败'); })
+        .finally(function() { vm.rowsLoading = false; });
+    },
+
+    loadVersion: function(ver) {
+      this.activeVersion = ver;
+    },
+
+    updateQty: function(row, versionNo, month, val) {
+      // 乐观更新：先改前端，随后 PATCH 到后端
+      if (!row.versions) row.versions = {};
+      if (!row.versions[versionNo]) row.versions[versionNo] = {};
+      row.versions[versionNo]['qty_' + month] = val;
+      // 用传统方式构造对象，代替计算属性名 ['qty_' + month]: val
+      var patchData = {};
+      patchData.version_no = versionNo;
+      patchData['qty_' + month] = val;
+      axios.patch('/Budget6417/api/estimate-row/' + row.id + '/',
+        patchData,
+        { headers: { 'X-CSRFToken': this.csrfToken } })
+        .catch(function(err) { ElementUI.Message.error('保存失败：' + (err.response && err.response.data && err.response.data.error || '')); });
+    },
+
+    openVersionDialog: function() {
+      this.newVersion = { month: this.reportMonth, estimator: '', remark: '' };
+      this.versionDialogVisible = true;
+    },
+
+    createNewVersion: function() {
+      var vm = this;
+      if (!this.newVersion.month) {
+        ElementUI.Message.warning('请选择月份');
+        return;
+      }
+      this.newVersionLoading = true;
+      axios.post('/Budget6417/api/estimate-version/', this.newVersion, { headers: { 'X-CSRFToken': this.csrfToken } })
+        .then(function(res) {
+          ElementUI.Message.success('版本创建成功');
+          vm.versionDialogVisible = false;
+          vm.fetchAll();
+        })
+        .catch(function(err) { ElementUI.Message.error((err.response && err.response.data && err.response.data.error) || '创建失败'); })
+        .finally(function() { vm.newVersionLoading = false; });
+    },
+
+    saveCurrentVersion: function() {
+      var vm = this;
+      this.saveLoading = true;
+      ElementUI.Message.info('已触发保存（保存逻辑可按需要扩展）');
+      setTimeout(function() { vm.saveLoading = false; }, 600);
+    },
+
+    mounted: function() { this.fetchAll(); },
+  },
+});
+</script>
+{% endblock %}

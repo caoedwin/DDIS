@@ -125,6 +125,7 @@ urlpatterns = [
     path('PCRList/', include('PCRList.urls', namespace='PCRList')),
     path('Sustain/', include('Sustain.urls', namespace='Sustain')),
     path('sales/', include('sales.urls', namespace='sales')),
+    path('Budget6417/', include('Budget6417.urls', namespace='Budget6417')),
 ]#+ static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
 
 

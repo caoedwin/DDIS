@@ -396,6 +396,7 @@ daphne -b 0.0.0.0 -p 8000 Reliability_Row_data.asgi:application
 6. **禁止使用 Django 2.2+ 的 API** — 如 `jsonfield` 改为 `django_jsonfield`
 7. **禁止在模板中硬编码颜色** — 使用主题 CSS 变量
 8. **禁止使用 TypeScript** — 前端纯 JavaScript
+9. **禁止为每个新功能都新增 Menu / Permission / URL** — 见第 10 节「增量开发铁律」
 
 ### 必须遵守
 
@@ -407,6 +408,7 @@ daphne -b 0.0.0.0 -p 8000 Reliability_Row_data.asgi:application
 6. **模型字段命名保持 PascalCase** — 与现有代码保持一致
 7. **模板必须继承 base.html** — 确保主题/导航一致
 8. **日期时间处理注意时区** — `TIME_ZONE = 'Asia/Shanghai'`, `USE_TZ = False`
+9. **每个页面必须同时适配浅色与深色模式** — 见第 10 节「增量开发铁律」，这是默认要求，无需用户提醒
 
 ---
 
@@ -424,3 +426,46 @@ daphne -b 0.0.0.0 -p 8000 Reliability_Row_data.asgi:application
 | `/PersonalInfo/` | 人员信息 |
 | `/media/` | 媒体文件 |
 | `/static/` | 静态文件 |
+
+---
+
+## 10. 增量开发铁律（最高优先级）
+
+> 以下两条是新增功能时的硬性约束，**不需要用户每次重复提醒**。
+
+### 10.1 RBAC 资源最小化：能建 1 条就绝不建 2 条
+
+| 资源 | 做法 |
+|------|------|
+| **Menu** | 整个业务模块只注册 **1 个** Menu 节点，挂在已有业务分组下（如 `DepartmentManage`）。模块内部的多项功能用**同一页面的 el-tabs** 切换，不建子菜单。 |
+| **Permission** | 整个模块只注册 **1 条** Permission，`url` 用模块根路径前缀（如 `/Budget6417`）。RBAC 中间件是**正则前缀匹配**，一条即可覆盖 `/Budget6417/page/*` 与 `/Budget6417/api/*`。 |
+| **URL** | 页面路由只保留 **1 个**入口（模块根 `/Budget6417/`），渲染一个含 el-tabs 的统一模板。功能差异靠前端 tab 切换与 query 参数实现，不再新增 `/page/xxx/`。 |
+
+**新增功能前的自检顺序：**
+
+1. 能否并入**已有页面**的 el-tabs？（优先选这个）
+2. 能否复用**已有 API**（改 query 参数 / 加 DRF `@action`）？
+3. 能否复用**已有 Permission** 的 URL 前缀？
+4. 以上都不行才新建，且新建数量必须为 **1**（1 Menu + 1 Permission + 1 URL）。
+
+**错误示范（已在实际项目中精简过，勿重犯）：**
+为「预算列表／预算上传／月度明细／推估／比对／费用比较／配置」各建一个 Menu + Permission + URL。
+
+### 10.2 页面样式必须同时适配浅色与深色模式
+
+**每写完一个新页面或新组件，必须自检深色主题下的可读性。这是默认要求，不要等用户提。**
+
+**做法：**
+
+1. **禁止硬编码颜色**，包括内联 `style="color:white"`、`style="background:#fff"`、`#000`、`#333` 这类写死值。
+2. **CSS 优先使用 base.html 已定义的主题变量与覆盖规则**；确需自定义时用 `rgba()` 半透明色，让底色跟随主题变化。
+3. **Element UI 组件不要重复造覆盖** — base.html 已覆盖 `el-table` / `el-dialog` / `el-input` / `el-select` / `el-tag` / `el-tabs` / `el-card` / `el-pagination`，也不要给它们加内联背景色。
+4. **状态色可保留 Element UI 标准色**：`#F56C6C` 危险、`#67C23A` 成功、`#409EFF` 主色、`#E6A23C` 警告、`#909399` 次要文本 —— 深浅主题下均可读。
+
+**自检清单（改完页面逐项确认）：**
+
+- [ ] 无 `style="...color..."` / `style="...background..."` 固定色
+- [ ] 自定义 class 的颜色来自 base.html 主题或 `rgba()`
+- [ ] 表格斑马纹、hover、选中态在深色下可见
+- [ ] 弹窗、卡片、输入框背景跟随主题
+- [ ] 实际切到深色模式看一眼，不只看代码

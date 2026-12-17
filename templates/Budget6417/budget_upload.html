@@ -1,0 +1,163 @@
+{% extends 'base.html' %}
+{% load staticfiles %}
+{% block title %}Excel 上传 - Budget6417{% endblock %}
+
+{% block css %}
+<style>
+.budget6417-page { padding: 12px; }
+.budget6417-page .upload-card { max-width: 600px; margin: 24px auto; }
+.budget6417-page .drag-area {
+  border: 2px dashed #d9d9d9; border-radius: 6px; cursor: pointer;
+  padding: 40px 20px; text-align: center;
+  transition: border-color 0.2s;
+}
+.budget6417-page .drag-area:hover { border-color: #409EFF; }
+.budget6417-page .drag-area.drag-over { border-color: #67C23A; background: rgba(103,194,58,0.05); }
+.budget6417-page .drag-area .el-icon-upload { font-size: 60px; color: #c0c4cc; margin-bottom: 12px; }
+.budget6417-page .action-row { display: flex; gap: 12px; justify-content: center; margin-top: 16px; }
+.budget6417-page .file-list { margin-top: 16px; }
+.budget6417-page .demo-match { margin-top: 20px; padding: 12px; border: 1px solid var(--el-border-color-lighter); border-radius: 6px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="budget6417-page" id="app">
+
+  <el-card class="upload-card" shadow="hover">
+    <div slot="header" style="text-align:center;font-size:18px;">
+      📊 Budget6417 · Excel 上传中心
+    </div>
+
+    <div
+      class="drag-area"
+      :class="{ 'drag-over': isDragOver }"
+      @click="triggerFileInput"
+      @dragover.prevent="isDragOver = true"
+      @dragleave.prevent="isDragOver = false"
+      @drop.prevent="handleDrop">
+      <i class="el-icon-upload"></i>
+      <div style="font-size:15px;">
+        将 Excel 文件拖到此处，或 <el-link type="primary" @click.stop="triggerFileInput">点击选择文件</el-link>
+      </div>
+      <div style="font-size:12px;color:#909399;margin-top:6px;">支持 .xlsx / .xls · 最大 50MB</div>
+      <input type="file" ref="fileInput" style="display:none" accept=".xlsx,.xls" @change="handleSelect">
+    </div>
+
+    <div class="action-row">
+      <el-button size="small" icon="el-icon-download" @click="downloadTemplate">📥 下载模板</el-button>
+      <el-button size="small" icon="el-icon-folder-opened" @click="triggerFileInput">选择文件</el-button>
+      <el-button size="small" type="primary" :loading="uploading" :disabled="!selectedFile" @click="doUpload">开始上传</el-button>
+    </div>
+
+    <!-- 文件列表 -->
+    <div class="file-list" v-if="selectedFile">
+      <el-tag closable size="medium" @close="clearFile">[[ selectedFile.name ]]</el-tag>
+      <span style="margin-left:8px;color:#909399;">大小 [[ (selectedFile.size / 1024).toFixed(1) ]] KB</span>
+    </div>
+
+    <el-alert v-if="lastResult" :title="lastResult.ok ? '导入完成' : '导入失败'" :type="lastResult.ok ? 'success' : 'error'" show-icon style="margin-top:16px;">
+      <div slot="default">
+        <div>成功导入：[[ lastResult.imported || 0 ]] 条</div>
+        <div v-if="lastResult.failed">失败：[[ lastResult.failed ]] 条</div>
+        <div v-if="lastResult.errors" style="color:#F56C6C;max-height:120px;overflow:auto;">
+          <div v-for="(e, i) in lastResult.errors" :key="i">第 [[ e.row ]] 行：[[ e.reason ]]</div>
+        </div>
+      </div>
+    </el-alert>
+
+    <!-- 负责人自动匹配演示 -->
+    <div class="demo-match">
+      <div style="font-weight:bold;margin-bottom:8px;">🤖 负责人自动匹配演示</div>
+      <el-button size="small" icon="el-icon-user" @click="demoMatch">点击演示自动匹配</el-button>
+      <el-table v-if="demoResult" :data="demoResult" border size="small" style="margin-top:12px;">
+        <el-table-column prop="keyword" label="匹配关键词" width="140"></el-table-column>
+        <el-table-column prop="matched" label="匹配结果" width="180"></el-table-column>
+        <el-table-column prop="status" label="状态" width="100">
+          <template slot-scope="scope">
+            <el-tag :type="scope.row.ok ? 'success' : 'danger'" size="mini">[[ scope.row.ok ? '成功' : '失败' ]]</el-tag>
+          </template>
+        </el-table-column>
+      </el-table>
+    </div>
+  </el-card>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'download_UPK/vue@2.6.10/dist/vue.js' %}"></script>
+<script src="{% static 'download_UPK/element-ui@2.12.0/lib/index.js' %}"></script>
+<script src="{% static 'js/axios.min.js' %}"></script>
+<script>
+if (window.Vue && window.ELEMENT) Vue.use(ELEMENT);
+
+new Vue({
+  el: '#app',
+  delimiters: ['[[', ']]'],
+  data: function() {
+    return {
+      csrfToken: '{{ csrf_token }}',
+      isDragOver: false,
+      selectedFile: null,
+      uploading: false,
+      lastResult: null,
+      demoResult: null,
+    };
+  },
+  methods: {
+    triggerFileInput: function() { this.$refs.fileInput && this.$refs.fileInput.click(); },
+    handleSelect: function(e) {
+      var f = e.target.files && e.target.files[0];
+      if (f) this.selectedFile = f;
+    },
+    handleDrop: function(e) {
+      this.isDragOver = false;
+      var f = e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f) this.selectedFile = f;
+    },
+    clearFile: function() { this.selectedFile = null; this.$refs.fileInput.value = ''; },
+    downloadTemplate: function() {
+      window.open('/Budget6417/api/budget/upload/template/');
+    },
+
+    doUpload: function() {
+      if (!this.selectedFile) return;
+      this.uploading = true;
+      var fd = new FormData();
+      fd.append('file', this.selectedFile);
+      var vm = this;
+      axios.post('/Budget6417/api/budget/upload/', fd, {
+        headers: {
+          'X-CSRFToken': this.csrfToken,
+          'Content-Type': 'multipart/form-data',
+        },
+      })
+      .then(function(res) {
+        vm.lastResult = Object.assign({ ok: true }, res.data);
+        ElementUI.Message.success('上传完成');
+        vm.selectedFile = null;
+        vm.$refs.fileInput.value = '';
+      })
+      .catch(function(err) {
+        vm.lastResult = { ok: false, errors: [{ row: '-', reason: (err.response && err.response.data && err.response.data.error) || '网络错误' }] };
+        ElementUI.Message.error('上传失败');
+      })
+      .finally(function() { vm.uploading = false; });
+    },
+
+    demoMatch: function() {
+      ElementUI.Message.info('正在执行自动匹配...');
+      var vm = this;
+      setTimeout(function() {
+        vm.demoResult = [
+          { keyword: 'Alice Wong',  matched: 'Alice Wong（alice）',    ok: true },
+          { keyword: 'chen',        matched: 'Bob Chen（bob）',         ok: true },
+          { keyword: 'unknown_user',matched: '未匹配',                  ok: false },
+          { keyword: 'david',       matched: 'David Wang（david）',     ok: true },
+        ];
+      }, 800);
+    },
+  },
+});
+</script>
+{% endblock %}

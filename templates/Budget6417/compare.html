@@ -1,0 +1,351 @@
+{% extends 'base.html' %}
+{% load staticfiles %}
+{% block title %}执行比对表 - Budget6417{% endblock %}
+
+{% block css %}
+<style>
+.budget6417-page { padding: 12px; }
+.budget6417-page .search-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; }
+.budget6417-page .search-bar .el-input,
+.budget6417-page .search-bar .el-select { width: 180px; }
+.budget6417-page .summary-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 12px; }
+.budget6417-page .summary-card { padding: 12px; border-radius: 6px; border: 1px solid var(--el-border-color-lighter); }
+.budget6417-page .summary-card h4 { margin: 0 0 8px 0; font-size: 13px; }
+.budget6417-page .enum-tag-A { background:#409EFF;color:#fff;border-color:#409EFF; }
+.budget6417-page .enum-tag-B { background:#67C23A;color:#fff;border-color:#67C23A; }
+.budget6417-page .enum-tag-C { background:#E6A23C;color:#fff;border-color:#E6A23C; }
+.budget6417-page .enum-tag-D { background:#F56C6C;color:#fff;border-color:#F56C6C; }
+.budget6417-page .enum-tag-E { background:#909399;color:#fff;border-color:#909399; }
+.budget6417-page .enum-tag-F { background:#9b59b6;color:#fff;border-color:#9b59b6; }
+.budget6417-page .no-diff-row { opacity: 0.55; }
+.budget6417-page .cancel-mark { color:#F56C6C;font-weight:bold; }
+.budget6417-page .rate-good { color:#67C23A;font-weight:bold; }
+.budget6417-page .rate-bad { color:#F56C6C;font-weight:bold; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="budget6417-page" id="app">
+
+  <!-- 搜索栏 -->
+  <div class="search-bar">
+    <el-select v-model="search.type" placeholder="類別" clearable size="small">
+      <el-option v-for="t in typeOptions" :key="t" :label="t" :value="t"></el-option>
+    </el-select>
+    <el-input v-model="search.summary_desc" placeholder="對比_匯總說明" clearable size="small"></el-input>
+    <el-select v-model="search.machine" placeholder="机种" clearable filterable size="small">
+      <el-option v-for="m in machineList" :key="m.id" :label="m.name" :value="m.name"></el-option>
+    </el-select>
+    <el-checkbox v-model="search.only_diff">只看有差异</el-checkbox>
+    <el-button type="primary" size="small" icon="el-icon-search" @click="fetchData">搜索</el-button>
+    <el-button size="small" icon="el-icon-refresh" @click="resetSearch">重置</el-button>
+    <div style="flex:1"></div>
+    <el-button size="small" icon="el-icon-download" @click="exportData">导出</el-button>
+  </div>
+
+  <!-- 汇总卡 -->
+  <div class="summary-cards">
+    <div class="summary-card">
+      <h4>對比_時間 分布</h4>
+      <div v-for="(c, k) in summary.time_dist" :key="k" style="margin:2px 0;">
+        <el-tag :class="'enum-tag-' + (k || 'E')" effect="dark" size="small" style="margin-right:6px;">[[ k || '-' ]]</el-tag>
+        <span>[[ c ]] 条</span>
+      </div>
+      <div v-if="!Object.keys(summary.time_dist).length" style="color:#909399">暂无数据</div>
+    </div>
+    <div class="summary-card">
+      <h4>對比_數量 分布</h4>
+      <div v-for="(c, k) in summary.qty_dist" :key="k" style="margin:2px 0;">
+        <el-tag :class="'enum-tag-' + (k || 'E')" effect="dark" size="small" style="margin-right:6px;">[[ k || '-' ]]</el-tag>
+        <span>[[ c ]] 条</span>
+      </div>
+      <div v-if="!Object.keys(summary.qty_dist).length" style="color:#909399">暂无数据</div>
+    </div>
+    <div class="summary-card">
+      <h4>對比_匯總說明 分布</h4>
+      <div v-for="(c, k) in summary.summary_dist" :key="k" style="margin:2px 0;">
+        <el-tag :class="'enum-tag-' + (k || 'E')" effect="dark" size="small" style="margin-right:6px;">[[ k || '-' ]]</el-tag>
+        <span>[[ c ]] 条</span>
+      </div>
+      <div v-if="!Object.keys(summary.summary_dist).length" style="color:#909399">暂无数据</div>
+    </div>
+  </div>
+
+  <!-- 比对表 -->
+  <el-table
+    :data="compareList"
+    border stripe size="small" v-loading="loading" height="600"
+    :row-class-name="rowClassName">
+    <!-- 行號独立成列：每一行都有，不受「預算編號」是否为空影响 -->
+    <el-table-column label="行號" type="index" width="62" align="center" fixed></el-table-column>
+    <el-table-column label="預算編號" width="150" fixed>
+      <template slot-scope="scope">
+        <span v-if="scope.row.budget_no">[[ scope.row.budget_no ]]</span>
+        <el-tag v-else size="mini" type="warning" effect="plain">未挂接</el-tag>
+      </template>
+    </el-table-column>
+    <el-table-column label="年度" prop="year" width="70"></el-table-column>
+    <el-table-column label="月份" prop="month" width="70"></el-table-column>
+    <el-table-column label="類別" prop="type" width="80"></el-table-column>
+    <el-table-column label="預算部門代碼" prop="dept_code" width="110"></el-table-column>
+    <el-table-column label="預算負責人" width="160">
+      <template slot-scope="scope">[[ scope.row.owner || '' ]]</template>
+    </el-table-column>
+    <el-table-column label="Material_Group" prop="material_group" width="120"></el-table-column>
+    <el-table-column label="Matrial_Type" prop="material_type" width="110"></el-table-column>
+    <el-table-column label="CUST" prop="cust" width="100"></el-table-column>
+    <el-table-column label="Category" prop="category" width="100"></el-table-column>
+    <el-table-column label="ProjectCode" prop="project_code" width="120"></el-table-column>
+    <el-table-column label="ProjectName" prop="project_name" width="160" show-overflow-tooltip></el-table-column>
+    <el-table-column label="單價" prop="unit_price" width="90" align="right"></el-table-column>
+
+    <el-table-column label="預算數量" prop="budget_qty" width="90" align="right"></el-table-column>
+    <el-table-column label="預算金額" prop="budget_amount" width="110" align="right"></el-table-column>
+    <el-table-column label="實際數量" prop="actual_qty" width="90" align="right"></el-table-column>
+    <el-table-column label="實際金額" prop="actual_amount" width="110" align="right"></el-table-column>
+    <el-table-column label="差異1_數量" prop="diff_qty" width="100" align="right"></el-table-column>
+    <el-table-column label="差異1_金額" prop="diff_amount" width="110" align="right"></el-table-column>
+    <el-table-column label="執行率" width="90" align="right">
+      <template slot-scope="scope">
+        <span :class="rateClass(scope.row.execution_rate)">[[ fmtRate(scope.row.execution_rate) ]]</span>
+      </template>
+    </el-table-column>
+    <el-table-column label="預算首月" prop="budget_first_month" width="90"></el-table-column>
+    <el-table-column label="執行首月" prop="actual_first_month" width="90"></el-table-column>
+
+    <el-table-column label="對比_時間" width="150">
+      <template slot-scope="scope">
+        <el-tag v-if="scope.row.time_compare" :class="'enum-tag-' + scope.row.time_compare" effect="dark" size="small">[[ scope.row.time_compare_text || scope.row.time_compare ]]</el-tag>
+        <span v-else>-</span>
+      </template>
+    </el-table-column>
+    <el-table-column label="對比_數量" width="180">
+      <template slot-scope="scope">
+        <el-tag v-if="scope.row.qty_compare" :class="'enum-tag-' + scope.row.qty_compare" effect="dark" size="small">[[ scope.row.qty_compare_text || scope.row.qty_compare ]]</el-tag>
+        <span v-else>-</span>
+      </template>
+    </el-table-column>
+    <el-table-column label="對比_匯總說明" width="180">
+      <template slot-scope="scope">
+        <el-tag v-if="scope.row.summary_enum" :class="'enum-tag-' + scope.row.summary_enum" effect="dark" size="small">[[ scope.row.summary_text || scope.row.summary_enum ]]</el-tag>
+        <span v-else>-</span>
+      </template>
+    </el-table-column>
+
+    <el-table-column label="差異原因" prop="diff_reason" width="160" show-overflow-tooltip></el-table-column>
+    <el-table-column label="原因說明" prop="reason_note" width="200" show-overflow-tooltip></el-table-column>
+    <el-table-column label="改進措施" prop="improvement" width="200" show-overflow-tooltip></el-table-column>
+    <el-table-column label="更新人" prop="updated_by" width="100"></el-table-column>
+
+    <el-table-column label="推估數量" prop="estimate_qty" width="90" align="right"></el-table-column>
+    <el-table-column label="推估金額" prop="estimate_amount" width="110" align="right"></el-table-column>
+    <el-table-column label="實際單價(加權)" prop="actual_unit_price" width="120" align="right"></el-table-column>
+    <el-table-column label="量差" prop="qty_variance" width="90" align="right"></el-table-column>
+    <el-table-column label="價差" prop="price_variance" width="90" align="right"></el-table-column>
+
+    <el-table-column label="審核狀態" width="100">
+      <template slot-scope="scope">
+        <el-tag v-if="scope.row.audit_status" :type="auditType(scope.row.audit_status)" size="small">[[ scope.row.audit_status ]]</el-tag>
+        <span v-else>-</span>
+      </template>
+    </el-table-column>
+    <el-table-column label="取消標記" width="90">
+      <template slot-scope="scope">
+        <span v-if="scope.row.cancelled" class="cancel-mark">已取消</span>
+        <span v-else>-</span>
+      </template>
+    </el-table-column>
+
+    <el-table-column label="操作" width="180" fixed="right">
+      <template slot-scope="scope">
+        <el-button type="text" size="mini" icon="el-icon-edit" @click="openEdit(scope.row)">填写差异原因</el-button>
+      </template>
+    </el-table-column>
+  </el-table>
+
+  <!-- 填写差异原因弹窗 -->
+  <el-dialog :visible.sync="editDialogVisible" title="填写差异原因" width="600px">
+    <el-form :model="form" label-width="100px" size="small">
+      <el-form-item label="預算編號">
+        <span>[[ form.budget_no ]]</span>
+      </el-form-item>
+      <el-form-item label="差異原因">
+        <el-select v-model="form.diff_reason" placeholder="请选择" style="width:100%">
+          <el-option v-for="r in reasonOptions" :key="r" :label="r" :value="r"></el-option>
+        </el-select>
+      </el-form-item>
+      <el-form-item label="原因說明">
+        <el-input v-model="form.reason_note" type="textarea" :rows="3" placeholder="详细说明差异背景"></el-input>
+      </el-form-item>
+      <el-form-item label="改進措施">
+        <el-input v-model="form.improvement" type="textarea" :rows="3" placeholder="后续改进措施"></el-input>
+      </el-form-item>
+      <el-form-item label="審核狀態">
+        <el-select v-model="form.audit_status" placeholder="未审核" style="width:100%">
+          <el-option label="未审核" value="未审核"></el-option>
+          <el-option label="审核中" value="审核中"></el-option>
+          <el-option label="已通过" value="已通过"></el-option>
+          <el-option label="已驳回" value="已驳回"></el-option>
+        </el-select>
+      </el-form-item>
+    </el-form>
+    <span slot="footer">
+      <el-button size="small" @click="editDialogVisible = false">取消</el-button>
+      <el-button size="small" type="primary" :loading="submitLoading" @click="submitForm">保存</el-button>
+    </span>
+  </el-dialog>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'download_UPK/vue@2.6.10/dist/vue.js' %}"></script>
+<script src="{% static 'download_UPK/element-ui@2.12.0/lib/index.js' %}"></script>
+<script src="{% static 'js/axios.min.js' %}"></script>
+<script>
+if (window.Vue && window.ELEMENT) Vue.use(ELEMENT);
+
+new Vue({
+  el: '#app',
+  delimiters: ['[[', ']]'],
+  data: function() {
+    return {
+      csrfToken: '{{ csrf_token }}',
+      loading: false,
+      submitLoading: false,
+
+      compareList: [],
+      machineList: [],
+      typeOptions: ['预算内', '预算外', '专项', '临时'],
+      reasonOptions: [
+        '需求变更', '客户取消', '项目延后', '机种切换',
+        '物料价格波动', '产能不足', '供应缺失', '良率问题',
+        '提前执行', '其他',
+      ],
+
+      summary: { time_dist: {}, qty_dist: {}, summary_dist: {} },
+
+      search: { type: '', summary_desc: '', machine: '', only_diff: false },
+
+      editDialogVisible: false,
+      form: {},
+    };
+  },
+
+  methods: {
+    rowClassName: function(param) {
+      // 原写法 rowClassName({ row }) { ... } —— 解构改为普通参数
+      var row = param.row;
+      if (this.search.only_diff) return '';
+      if (row.diff_qty == 0 && row.diff_amount == 0) return 'no-diff-row';
+      return '';
+    },
+
+    rateClass: function(v) {
+      if (v === null || v === undefined || v === '') return '';
+      var n = Number(v);
+      if (isNaN(n)) return '';
+      if (n >= 0.9) return 'rate-good';
+      if (n <= 0.5) return 'rate-bad';
+      return '';
+    },
+    fmtRate: function(v) {
+      if (v === null || v === undefined || v === '') return '-';
+      var n = Number(v);
+      if (isNaN(n)) return '-';
+      return (n * 100).toFixed(1) + '%';
+    },
+    auditType: function(s) {
+      var map = { '已通过': 'success', '审核中': 'warning', '已驳回': 'danger' };
+      return map[s] || 'info';
+    },
+
+    fetchData: function() {
+      var vm = this;
+      this.loading = true;
+      axios.get('/Budget6417/api/compare/', { params: this.search })
+        .then(function(res) {
+          var d = res.data || {};
+          // 后端返回 {ok, year, rows, count}（对象），必须取 rows 才是数组
+          vm.compareList = Array.isArray(d) ? d : (Array.isArray(d.rows) ? d.rows : (Array.isArray(d.results) ? d.results : []));
+          vm.calcSummary();
+        })
+        .catch(function(err) { ElementUI.Message.error((err.response && err.response.data && err.response.data.error) || '获取比对表失败'); })
+        .finally(function() { vm.loading = false; });
+    },
+
+    fetchLookup: function() {
+      axios.get('/Budget6417/api/machine/')
+        .then(function(res) { this.machineList = res.data.results || res.data || []; }.bind(this))
+        .catch(function() {});
+    },
+
+    calcSummary: function() {
+      var t = {}, q = {}, s = {};
+      this.compareList.forEach(function(r) {
+        if (r.time_compare) t[r.time_compare] = (t[r.time_compare] || 0) + 1;
+        if (r.qty_compare) q[r.qty_compare] = (q[r.qty_compare] || 0) + 1;
+        if (r.summary_enum) s[r.summary_enum] = (s[r.summary_enum] || 0) + 1;
+      });
+      this.summary = { time_dist: t, qty_dist: q, summary_dist: s };
+    },
+
+    resetSearch: function() {
+      this.search = { type: '', summary_desc: '', machine: '', only_diff: false };
+      this.fetchData();
+    },
+
+    exportData: function() {
+      ElementUI.Message.info('导出接口可扩展为 /Budget6417/api/compare/export/');
+    },
+
+    openEdit: function(row) {
+      this.form = JSON.parse(JSON.stringify(row));
+      this.editDialogVisible = true;
+    },
+
+    submitForm: function() {
+      if (!this.form.row_key) { ElementUI.Message.warning('缺少行标识，无法保存'); return; }
+      var vm = this;
+      var f = this.form;
+      this.submitLoading = true;
+      axios.post('/Budget6417/api/compare-note/save/',
+        {
+          row_key: f.row_key,
+          year: f.year,
+          month: f.month,
+          budget_no: f.budget_no,
+          type: f.type,
+          dept_code: f.dept_code,
+          material_group: f.material_group,
+          material_type: f.material_type,
+          cust: f.cust,
+          project_code: f.project_code,
+          diff_reason: f.diff_reason,
+          reason_note: f.reason_note,
+          improvement: f.improvement,
+          audit_status: f.audit_status,
+          cancelled: !!f.cancelled,
+        },
+        { headers: { 'X-CSRFToken': this.csrfToken } })
+        .then(function(res) {
+          if (res.data && res.data.ok) {
+            ElementUI.Message.success('保存成功');
+            vm.editDialogVisible = false;
+            vm.fetchData();
+          } else {
+            ElementUI.Message.error((res.data && res.data.error) || '保存失败');
+          }
+        })
+        .catch(function(err) { ElementUI.Message.error((err.response && err.response.data && err.response.data.error) || '保存失败'); })
+        .finally(function() { vm.submitLoading = false; });
+    },
+
+    mounted: function() {
+      this.fetchData();
+      this.fetchLookup();
+    },
+  },
+});
+</script>
+{% endblock %}

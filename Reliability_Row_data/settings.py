@@ -217,6 +217,7 @@ INSTALLED_APPS = [
     'PCRList',
     'Sustain',
     'sales',
+    'Budget6417',
 ]
 
 MIDDLEWARE = [
