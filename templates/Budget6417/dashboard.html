@@ -635,159 +635,7 @@
     <!-- ============================================================ -->
     <!-- Tab 3: 實際月度執行（输出①，负责人在这里挂接预算编号）        -->
     <!-- ============================================================ -->
-    <el-tab-pane label="③ 實際月度執行" name="exec">
-
-      <div class="compare-help">
-        <div class="compare-help-toggle" @click="exec_showHelp = !exec_showHelp">
-          <span class="ci">i</span>
-          <span>本页说明：聚合口径 · 挂接与权限 · MG/MT 派生风险 · 字段对应关系（点击展开 / 收起）</span>
-          <i :class="exec_showHelp ? 'el-icon-arrow-up' : 'el-icon-arrow-down'" style="margin-left:auto"></i>
-        </div>
-        <div class="compare-help-body" v-show="exec_showHelp">
-
-          <p><strong>一、页面说明与聚合口径</strong></p>
-          <p><strong>输出① 實際月度執行</strong> — 由输入②（月度明细）自动聚合，无需上传。聚合维度：<strong>類別 + 年度 + 月份 + ProjectCode + 實際部門代碼 + Material_Group + Matrial_Type + CUST</strong>。單價 = 實際金額 ÷ 實際數量（加权平均）。</p>
-
-          <p><strong>二、唯一的人工动作与权限</strong></p>
-          <p><strong>「對應預算編號」是这一页唯一的人工动作</strong>，由预算负责人每月在下拉中选择（下拉可输入筛选，选项为当年预算编号）。选择后立即写回该分组下的全部明细行，是输出④⑤ 的唯一关联键。<br>
-          <strong>权限：</strong>只有该专案的<strong>预算负责人</strong>或 <strong>admin / DQA_C38_Budget6417_admin</strong> 可修改；其他人只读。<strong>更新人</strong>按当前登录账号自动记录（代填时与负责人不同属正常，用于审计）。</p>
-
-          <p><strong>三、为什么聚合组里可能出现「两个预算编号」或突然变空</strong></p>
-          <p>聚合维度中的 <strong>Material_Group / Matrial_Type 不是明细原始字段，而是由「配置 → 物料分类规则」自动派生</strong>。规则变更（含优先级调整、兜底规则变化）后，历史明细的 MG/MT 可能被重新归类，聚合键随之变化 —— 原本同组的明细被拆开、或两组被合并，就会出现同组多个预算编号、或原已挂接的编号看起来「消失」。<br>
-          <strong>处理建议：</strong>① 本页以「组内预算编号唯一」判定已挂接，出现多个编号时该行会显示为空，需要重新确认并挂接；② 规则调整请尽量放在年度导入前，调整后回来核对一次已挂接分组；③ 未匹配到规则、归为 Other / F 的明细最容易与其他数据合并，优先为它们补规则。</p>
-
-          <p><strong>四、聚合字段与月度明细 22 列表头的对应关系</strong></p>
-          <p>聚合对象是「月度明细」的每一行；8 个聚合维度中，<strong>部分不是 Excel 原列，而是由原列派生</strong>：</p>
-          <table>
-            <tr><th style="width:180px;">聚合维度</th><th style="width:230px;">来自哪一列</th><th>取值方式</th></tr>
-            <tr><td>年度 / 月份</td><td>Post date</td><td>从过账日期拆出 year / month</td></tr>
-            <tr><td>類別</td><td>G/L Acct</td><td>6417T → 領用、6417RC → 退還</td></tr>
-            <tr><td>ProjectCode</td><td>Order</td><td>直接取（字段 order）</td></tr>
-            <tr><td>實際部門代碼</td><td>Cost Ctr</td><td>直接取（字段 cost_ctr）</td></tr>
-            <tr><td>CUST</td><td>PCA</td><td>直接取（字段 pca）</td></tr>
-            <tr><td>Matrial_Type</td><td><strong>派生</strong></td><td>按「配置 → 物料分类规则」匹配 Location / Material Description / Material / Item text 得出</td></tr>
-            <tr><td>Material_Group</td><td><strong>派生</strong></td><td>由 Matrial_Type 经 mg_of() 唯一映射，不手输</td></tr>
-          </table>
-          <p><strong>22 列中其余列的去向：</strong></p>
-          <ul>
-            <li><strong>度量（聚合求和）</strong>：Qty、Amount(CNY)；Amount(USD) 只存库不参与聚合。</li>
-            <li><strong>去重键</strong>：Mat.Doc + Line（唯一约束），同时用于统计「明细行数」。</li>
-            <li><strong>规则匹配输入</strong>（不直接展示）：Location、Material、Material Description、Item text。</li>
-            <li><strong>明细属性</strong>（不参与聚合）：Plnt、新Plnt、Mvt、Header text、Reference、Standard、ZBW2、費用屬性。</li>
-          </ul>
-          <p>所以本页一行 = 「明细中这 8 个维度取值完全相同的行」归成一组，输出 数量合计 / 金额合计(CNY) / 明细行数 / 更新时间；这也是本页行数（聚合组数）远小于月度明细条数的原因。任一维度变化（跨月过账、部门不同，或<strong>物料规则改动导致 MT 变化</strong>）都会让同一批明细落到另一组。</p>
-        </div>
-      </div>
-
-      <el-card shadow="never" class="proto-card">
-        <div slot="header" class="proto-card-head">
-          <div>
-            <h3>实际月度执行</h3>
-            <div class="sub">共 [[ exec_total ]] 行，已挂接 [[ exec_matched ]] 行，未挂接 [[ exec_unmatched ]] 行；可编辑 [[ exec_editable ]] 行<span v-if="exec_isManager"> · 当前身份：<strong>管理员</strong>（可编辑全部）</span><span v-else> · 当前账号：<strong>[[ exec_account || '未识别' ]]</strong>（仅可编辑本人负责专案）</span>
-              <br>各月行数：<span v-for="mc in exec_monthCounts" :key="'mc-' + mc.month" style="margin-right:10px;">[[ mc.month ]]月 [[ mc.count ]]</span>
-              <span class="version-info-row">（默认显示全部月份，可按上方月份筛选）</span>
-            </div>
-          </div>
-          <div class="proto-card-actions">
-            <el-button size="small" icon="el-icon-refresh" @click="exec_fetch">刷新</el-button>
-            <el-button size="small" icon="el-icon-download" @click="exec_exportData">导出</el-button>
-          </div>
-        </div>
-        <div class="tab-toolbar">
-          <el-select v-model="exec_search.year" size="small" style="width:110px;" @change="exec_onYearChange">
-            <el-option v-for="y in budget_yearOptions" :key="y" :label="y + ' 年'" :value="y"></el-option>
-          </el-select>
-          <el-select v-model="exec_search.month" placeholder="月份" clearable size="small" style="width:100px;" @change="exec_fetch">
-            <el-option v-for="m in 12" :key="m" :label="m + ' 月'" :value="m"></el-option>
-          </el-select>
-          <el-select v-model="exec_search.cat" placeholder="类别" clearable size="small" style="width:110px;" @change="exec_fetch">
-            <el-option label="領用" value="領用"></el-option>
-            <el-option label="退還" value="退還"></el-option>
-          </el-select>
-          <el-select v-model="exec_search.match_status" placeholder="匹配状态" clearable size="small" style="width:120px;" @change="exec_fetch">
-            <el-option label="已匹配" value="matched"></el-option>
-            <el-option label="未匹配" value="unmatched"></el-option>
-          </el-select>
-          <el-input v-model="exec_search.keyword" placeholder="ProjectCode / 部门 / CUST" clearable size="small" style="width:200px;" @keyup.enter.native="exec_fetch"></el-input>
-          <el-button type="primary" size="small" icon="el-icon-search" @click="exec_fetch">搜索</el-button>
-        </div>
-        <el-table :data="exec_pageRows" border stripe size="small" v-loading="exec_loading" height="520">
-          <el-table-column label="類別" prop="cat" width="80"></el-table-column>
-          <el-table-column label="年度" prop="year" width="80" align="right"></el-table-column>
-          <el-table-column label="月份" prop="month" width="70" align="right"></el-table-column>
-          <el-table-column label="ProjectCode" prop="pcode" width="130"></el-table-column>
-          <el-table-column label="ProjectName" prop="pname" width="160" show-overflow-tooltip></el-table-column>
-          <el-table-column label="實際部門" prop="dept" width="120"></el-table-column>
-          <el-table-column label="物料组/类型" width="120">
-            <template slot-scope="scope">[[ scope.row.mg || '-' ]] / [[ scope.row.mt || '-' ]]</template>
-          </el-table-column>
-          <el-table-column label="CUST" prop="cust" width="100"></el-table-column>
-          <el-table-column label="Category" prop="category" width="100"></el-table-column>
-          <el-table-column label="單價" prop="price" width="100" align="right"></el-table-column>
-          <el-table-column label="實際數量" prop="qty" width="100" align="right"></el-table-column>
-          <el-table-column label="實際金額" prop="amount" width="110" align="right"></el-table-column>
-          <el-table-column label="對應預算編號（负责人填写）" width="240">
-            <template slot-scope="scope">
-              <el-link v-if="scope.row.can_edit" type="primary" @click="exec_openPick(scope.row)">[[ scope.row.budget_no || '點擊選擇' ]]</el-link>
-              <span v-else>[[ scope.row.budget_no || '—' ]]</span>
-              <div class="sub">
-                明细 [[ scope.row.detail_rows ]] 行<span v-if="!scope.row.can_edit"> · 仅负责人/管理员可改</span>
-              </div>
-            </template>
-          </el-table-column>
-          <el-table-column label="專案負責人" prop="budget_owner" width="170" show-overflow-tooltip></el-table-column>
-          <el-table-column label="更新人" prop="owner" width="110"></el-table-column>
-          <el-table-column label="更新日期" prop="assign_at" width="150"></el-table-column>
-        </el-table>
-        <div class="pagination-wrap">
-          <el-pagination
-            background
-            :current-page="exec_page"
-            :page-size="exec_pageSize"
-            :page-sizes="[50, 100, 200]"
-            :total="exec_total"
-            layout="total, sizes, prev, pager, next, jumper"
-            @current-change="exec_page = $event"
-            @size-change="exec_pageSize = $event; exec_page = 1">
-          </el-pagination>
-        </div>
-      </el-card>
-
-      <!-- 选择预算编号（唯一人工动作） -->
-      <el-dialog :visible.sync="exec_pickVisible" title="选择對應預算編號" width="640px"
-                 :close-on-click-modal="false" :close-on-press-escape="false">
-        <el-form label-width="120px" size="small">
-          <el-form-item label="分组信息">
-            <span class="sub">[[ exec_pickRow ? (exec_pickRow.year + ' 年 ' + exec_pickRow.month + ' 月 / ' + exec_pickRow.cat + ' / ' + exec_pickRow.pcode + ' / ' + exec_pickRow.dept + ' / ' + (exec_pickRow.mg || '-') + '·' + (exec_pickRow.mt || '-') + ' / ' + exec_pickRow.cust) : '' ]]</span>
-          </el-form-item>
-          <el-form-item label="專案負責人">
-            <span>[[ (exec_pickRow && exec_pickRow.budget_owner) || '预算未维护负责人' ]]</span>
-          </el-form-item>
-          <el-form-item label="對應預算編號">
-            <el-select v-model="exec_pickNo" filterable clearable style="width:100%"
-                       :placeholder="'输入编号 / ProjectCode 搜索 ' + exec_search.year + ' 年预算编号'"
-                       no-data-text="当年没有匹配的预算编号">
-              <el-option v-for="b in exec_budgetOptions" :key="b.no"
-                         :label="b.no + (b.pname ? ' · ' + b.pname : '') + (b.cg ? ' [' + b.cg + ']' : '')"
-                         :value="b.no"></el-option>
-            </el-select>
-            <div class="sub" style="margin-top:4px;">
-              共 [[ exec_budgetOptions.length ]] 个 [[ exec_search.year ]] 年预算编号；清空后点保存即取消挂接
-            </div>
-          </el-form-item>
-        </el-form>
-        <span slot="footer">
-          <el-button size="small" @click="exec_pickVisible = false">取消</el-button>
-          <el-button size="small" type="primary" :loading="exec_pickLoading" @click="exec_submitPick">保存</el-button>
-        </span>
-      </el-dialog>
-
-    </el-tab-pane>
-
-    <!-- ============================================================ -->
-    <!-- Tab 4: 月度推估 (estimate)                                     -->
-    <!-- ============================================================ -->
-    <el-tab-pane label="④ 月度推估" name="estimate">
+    <el-tab-pane label="③ 月度推估" name="estimate">
 
       <!-- 顶部操作栏 -->
       <div class="header-bar">
@@ -920,6 +768,159 @@
     <!-- ============================================================ -->
     <!-- Tab 4: 执行比对表 (compare)                                   -->
     <!-- ============================================================ -->
+    <el-tab-pane label="④ 實際月度執行" name="exec">
+
+      <div class="compare-help">
+        <div class="compare-help-toggle" @click="exec_showHelp = !exec_showHelp">
+          <span class="ci">i</span>
+          <span>本页说明：聚合口径 · 挂接与权限 · MG/MT 派生风险 · 字段对应关系（点击展开 / 收起）</span>
+          <i :class="exec_showHelp ? 'el-icon-arrow-up' : 'el-icon-arrow-down'" style="margin-left:auto"></i>
+        </div>
+        <div class="compare-help-body" v-show="exec_showHelp">
+
+          <p><strong>一、页面说明与聚合口径</strong></p>
+          <p><strong>输出① 實際月度執行</strong> — 由输入②（月度明细）自动聚合，无需上传。聚合维度：<strong>類別 + 年度 + 月份 + ProjectCode + 實際部門代碼 + Material_Group + Matrial_Type + CUST</strong>。單價 = 實際金額 ÷ 實際數量（加权平均）。</p>
+
+          <p><strong>二、唯一的人工动作与权限</strong></p>
+          <p><strong>「對應預算編號」是这一页唯一的人工动作</strong>，由预算负责人每月在下拉中选择（下拉可输入筛选，选项为当年预算编号）。选择后立即写回该分组下的全部明细行，是输出④⑤ 的唯一关联键。<br>
+          <strong>权限：</strong>只有该专案的<strong>预算负责人</strong>或 <strong>admin / DQA_C38_Budget6417_admin</strong> 可修改；其他人只读。<strong>更新人</strong>按当前登录账号自动记录（代填时与负责人不同属正常，用于审计）。</p>
+
+          <p><strong>三、为什么聚合组里可能出现「两个预算编号」或突然变空</strong></p>
+          <p>聚合维度中的 <strong>Material_Group / Matrial_Type 不是明细原始字段，而是由「配置 → 物料分类规则」自动派生</strong>。规则变更（含优先级调整、兜底规则变化）后，历史明细的 MG/MT 可能被重新归类，聚合键随之变化 —— 原本同组的明细被拆开、或两组被合并，就会出现同组多个预算编号、或原已挂接的编号看起来「消失」。<br>
+          <strong>处理建议：</strong>① 本页以「组内预算编号唯一」判定已挂接，出现多个编号时该行会显示为空，需要重新确认并挂接；② 规则调整请尽量放在年度导入前，调整后回来核对一次已挂接分组；③ 未匹配到规则、归为 Other / F 的明细最容易与其他数据合并，优先为它们补规则。</p>
+
+          <p><strong>四、聚合字段与月度明细 22 列表头的对应关系</strong></p>
+          <p>聚合对象是「月度明细」的每一行；8 个聚合维度中，<strong>部分不是 Excel 原列，而是由原列派生</strong>：</p>
+          <table>
+            <tr><th style="width:180px;">聚合维度</th><th style="width:230px;">来自哪一列</th><th>取值方式</th></tr>
+            <tr><td>年度 / 月份</td><td>Post date</td><td>从过账日期拆出 year / month</td></tr>
+            <tr><td>類別</td><td>G/L Acct</td><td>6417T → 領用、6417RC → 退還</td></tr>
+            <tr><td>ProjectCode</td><td>Order</td><td>直接取（字段 order）</td></tr>
+            <tr><td>實際部門代碼</td><td>Cost Ctr</td><td>直接取（字段 cost_ctr）</td></tr>
+            <tr><td>CUST</td><td>PCA</td><td>直接取（字段 pca）</td></tr>
+            <tr><td>Matrial_Type</td><td><strong>派生</strong></td><td>按「配置 → 物料分类规则」匹配 Location / Material Description / Material / Item text 得出</td></tr>
+            <tr><td>Material_Group</td><td><strong>派生</strong></td><td>由 Matrial_Type 经 mg_of() 唯一映射，不手输</td></tr>
+          </table>
+          <p><strong>22 列中其余列的去向：</strong></p>
+          <ul>
+            <li><strong>度量（聚合求和）</strong>：Qty、Amount(CNY)；Amount(USD) 只存库不参与聚合。</li>
+            <li><strong>去重键</strong>：Mat.Doc + Line（唯一约束），同时用于统计「明细行数」。</li>
+            <li><strong>规则匹配输入</strong>（不直接展示）：Location、Material、Material Description、Item text。</li>
+            <li><strong>明细属性</strong>（不参与聚合）：Plnt、新Plnt、Mvt、Header text、Reference、Standard、ZBW2、費用屬性。</li>
+          </ul>
+          <p>所以本页一行 = 「明细中这 8 个维度取值完全相同的行」归成一组，输出 数量合计 / 金额合计(CNY) / 明细行数 / 更新时间；这也是本页行数（聚合组数）远小于月度明细条数的原因。任一维度变化（跨月过账、部门不同，或<strong>物料规则改动导致 MT 变化</strong>）都会让同一批明细落到另一组。</p>
+        </div>
+      </div>
+
+      <el-card shadow="never" class="proto-card">
+        <div slot="header" class="proto-card-head">
+          <div>
+            <h3>实际月度执行</h3>
+            <div class="sub">共 [[ exec_total ]] 行，已挂接 [[ exec_matched ]] 行，未挂接 [[ exec_unmatched ]] 行；可编辑 [[ exec_editable ]] 行<span v-if="exec_isManager"> · 当前身份：<strong>管理员</strong>（可编辑全部）</span><span v-else> · 当前账号：<strong>[[ exec_account || '未识别' ]]</strong>（仅可编辑本人负责专案）</span>
+              <br>各月行数：<span v-for="mc in exec_monthCounts" :key="'mc-' + mc.month" style="margin-right:10px;">[[ mc.month ]]月 [[ mc.count ]]</span>
+              <span class="version-info-row">（默认显示全部月份，可按上方月份筛选）</span>
+            </div>
+          </div>
+          <div class="proto-card-actions">
+            <el-button size="small" icon="el-icon-refresh" @click="exec_fetch">刷新</el-button>
+            <el-button size="small" icon="el-icon-download" @click="exec_exportData">导出</el-button>
+          </div>
+        </div>
+        <div class="tab-toolbar">
+          <el-select v-model="exec_search.year" size="small" style="width:110px;" @change="exec_onYearChange">
+            <el-option v-for="y in budget_yearOptions" :key="y" :label="y + ' 年'" :value="y"></el-option>
+          </el-select>
+          <el-select v-model="exec_search.month" placeholder="月份" clearable size="small" style="width:100px;" @change="exec_fetch">
+            <el-option v-for="m in 12" :key="m" :label="m + ' 月'" :value="m"></el-option>
+          </el-select>
+          <el-select v-model="exec_search.cat" placeholder="类别" clearable size="small" style="width:110px;" @change="exec_fetch">
+            <el-option label="領用" value="領用"></el-option>
+            <el-option label="退還" value="退還"></el-option>
+          </el-select>
+          <el-select v-model="exec_search.match_status" placeholder="匹配状态" clearable size="small" style="width:120px;" @change="exec_fetch">
+            <el-option label="已匹配" value="matched"></el-option>
+            <el-option label="未匹配" value="unmatched"></el-option>
+          </el-select>
+          <el-input v-model="exec_search.keyword" placeholder="ProjectCode / 部门 / CUST" clearable size="small" style="width:200px;" @keyup.enter.native="exec_fetch"></el-input>
+          <el-button type="primary" size="small" icon="el-icon-search" @click="exec_fetch">搜索</el-button>
+        </div>
+        <el-table :data="exec_pageRows" border stripe size="small" v-loading="exec_loading" height="520">
+          <el-table-column label="類別" prop="cat" width="80"></el-table-column>
+          <el-table-column label="年度" prop="year" width="80" align="right"></el-table-column>
+          <el-table-column label="月份" prop="month" width="70" align="right"></el-table-column>
+          <el-table-column label="ProjectCode" prop="pcode" width="130"></el-table-column>
+          <el-table-column label="ProjectName" prop="pname" width="160" show-overflow-tooltip></el-table-column>
+          <el-table-column label="實際部門" prop="dept" width="120"></el-table-column>
+          <el-table-column label="物料组/类型" width="120">
+            <template slot-scope="scope">[[ scope.row.mg || '-' ]] / [[ scope.row.mt || '-' ]]</template>
+          </el-table-column>
+          <el-table-column label="CUST" prop="cust" width="100"></el-table-column>
+          <el-table-column label="Category" prop="category" width="100"></el-table-column>
+          <el-table-column label="單價" prop="price" width="100" align="right"></el-table-column>
+          <el-table-column label="實際數量" prop="qty" width="100" align="right"></el-table-column>
+          <el-table-column label="實際金額" prop="amount" width="110" align="right"></el-table-column>
+          <el-table-column label="對應預算編號（负责人填写）" width="240">
+            <template slot-scope="scope">
+              <el-link v-if="scope.row.can_edit" type="primary" @click="exec_openPick(scope.row)">[[ scope.row.budget_no || '點擊選擇' ]]</el-link>
+              <span v-else>[[ scope.row.budget_no || '—' ]]</span>
+              <el-tag v-if="scope.row.budget_no_stale" size="mini" type="danger" style="margin-left:6px;">已作廢</el-tag>
+              <div class="sub">
+                明细 [[ scope.row.detail_rows ]] 行<span v-if="!scope.row.can_edit"> · 仅负责人/管理员可改</span>
+              </div>
+            </template>
+          </el-table-column>
+          <el-table-column label="專案負責人" prop="budget_owner" width="170" show-overflow-tooltip></el-table-column>
+          <el-table-column label="更新人" prop="owner" width="110"></el-table-column>
+          <el-table-column label="更新日期" prop="assign_at" width="150"></el-table-column>
+        </el-table>
+        <div class="pagination-wrap">
+          <el-pagination
+            background
+            :current-page="exec_page"
+            :page-size="exec_pageSize"
+            :page-sizes="[50, 100, 200]"
+            :total="exec_total"
+            layout="total, sizes, prev, pager, next, jumper"
+            @current-change="exec_page = $event"
+            @size-change="exec_pageSize = $event; exec_page = 1">
+          </el-pagination>
+        </div>
+      </el-card>
+
+      <!-- 选择预算编号（唯一人工动作） -->
+      <el-dialog :visible.sync="exec_pickVisible" title="选择對應預算編號" width="640px"
+                 :close-on-click-modal="false" :close-on-press-escape="false">
+        <el-form label-width="120px" size="small">
+          <el-form-item label="分组信息">
+            <span class="sub">[[ exec_pickRow ? (exec_pickRow.year + ' 年 ' + exec_pickRow.month + ' 月 / ' + exec_pickRow.cat + ' / ' + exec_pickRow.pcode + ' / ' + exec_pickRow.dept + ' / ' + (exec_pickRow.mg || '-') + '·' + (exec_pickRow.mt || '-') + ' / ' + exec_pickRow.cust) : '' ]]</span>
+          </el-form-item>
+          <el-form-item label="專案負責人">
+            <span>[[ (exec_pickRow && exec_pickRow.budget_owner) || '预算未维护负责人' ]]</span>
+          </el-form-item>
+          <el-form-item label="對應預算編號">
+            <el-select v-model="exec_pickNo" filterable clearable style="width:100%"
+                       :placeholder="'输入编号 / ProjectCode 搜索 ' + exec_search.year + ' 年预算编号'"
+                       no-data-text="当年没有匹配的预算编号">
+              <el-option v-for="b in exec_budgetOptions" :key="b.no"
+                         :label="b.no + (b.pname ? ' · ' + b.pname : '') + (b.cg ? ' [' + b.cg + ']' : '')"
+                         :value="b.no"></el-option>
+            </el-select>
+            <div class="sub" style="margin-top:4px;">
+              共 [[ exec_budgetOptions.length ]] 个 [[ exec_search.year ]] 年预算编号；清空后点保存即取消挂接
+            </div>
+          </el-form-item>
+        </el-form>
+        <span slot="footer">
+          <el-button size="small" @click="exec_pickVisible = false">取消</el-button>
+          <el-button size="small" type="primary" :loading="exec_pickLoading" @click="exec_submitPick">保存</el-button>
+        </span>
+      </el-dialog>
+
+    </el-tab-pane>
+
+    <!-- ============================================================ -->
+    <!-- Tab 4: 月度推估 (estimate)                                     -->
+    <!-- ============================================================ -->
     <el-tab-pane label="⑤ 执行比对表" name="compare">
 
       <!-- 口径说明（可收缩，不影响表格） -->
@@ -937,7 +938,7 @@
             <tr><td>ActualRow（当年全部明细）</td><td>实际数量 / 金额；只有 budget_no 能在预算表找到的明细才归到预算行</td></tr>
             <tr><td>EstimateRow（当年全部版本）</td><td>推估数量，同一单元格后版本覆盖前版本；未填推估默认按预算数量发生</td></tr>
             <tr><td>Machine / MatRule</td><td>补机种（按 ProjectCode）、补 Material_Group（按 MT）</td></tr>
-            <tr><td>CompareNote</td><td>差异原因 / 原因说明 / 改进措施 / 审核状态 / 取消标记</td></tr>
+            <tr><td>CompareNote</td><td>差异原因 / 原因说明 / 改进措施 / 取消标记 / 更新人与更新时间（无需审核）</td></tr>
           </table>
           <p><strong>行的生成规则（两类）</strong></p>
           <ol>
@@ -1085,12 +1086,6 @@
         <el-table-column label="量差" prop="qty_variance" width="100" align="right"></el-table-column>
         <el-table-column label="價差" prop="price_variance" width="100" align="right"></el-table-column>
 
-        <el-table-column label="審核狀態" width="100">
-          <template slot-scope="scope">
-            <el-tag v-if="scope.row.audit_status" :type="compare_auditType(scope.row.audit_status)" size="small">[[ scope.row.audit_status ]]</el-tag>
-            <span v-else>-</span>
-          </template>
-        </el-table-column>
         <el-table-column label="取消標記" width="90">
           <template slot-scope="scope">
             <span v-if="scope.row.cancelled" class="cancel-mark">已取消</span>
@@ -1134,14 +1129,6 @@
           </el-form-item>
           <el-form-item label="改進措施">
             <el-input v-model="compare_form.improvement" type="textarea" :rows="3" placeholder="后续改进措施"></el-input>
-          </el-form-item>
-          <el-form-item label="審核狀態">
-            <el-select v-model="compare_form.audit_status" placeholder="未审核" style="width:100%">
-              <el-option label="未审核" value="未审核"></el-option>
-              <el-option label="审核中" value="审核中"></el-option>
-              <el-option label="已通过" value="已通过"></el-option>
-              <el-option label="已驳回" value="已驳回"></el-option>
-            </el-select>
           </el-form-item>
           <el-form-item label="取消標記">
             <el-switch v-model="compare_form.cancelled"></el-switch>
@@ -2356,7 +2343,9 @@ new Vue({
 
     actual_rowClassName: function(param) {
       var row = param.row;
-      return row.budget_no ? '' : 'unmatched-row';
+      var bn = row.budget_no || '';
+      // 空编号，或指向已作废预算（D{id}- 前缀）都算未匹配
+      return (bn && bn.charAt(0) !== 'D') ? '' : 'unmatched-row';
     },
     /* 月度明细：默认只查当月 + 分页，避免 5000+ 条一次渲染导致卡死 */
     actual_fetch: function() {
@@ -2485,7 +2474,8 @@ new Vue({
     /* 打开选择弹窗（唯一人工动作），弹窗里只有一个可筛选下拉，避免整表渲染上千 option */
     exec_openPick: function(row) {
       this.exec_pickRow = row;
-      this.exec_pickNo = row.budget_no || '';
+      // 已作废（D 号）不预填，避免直接保存时提交无效编号
+      this.exec_pickNo = (row.budget_no && !row.budget_no_stale) ? row.budget_no : '';
       this.exec_pickVisible = true;
       if (!this.exec_budgetOptions.length) this.exec_fetchBudgets();
     },
@@ -2753,10 +2743,6 @@ new Vue({
       if (isNaN(n)) return '-';
       return (n * 100).toFixed(1) + '%';
     },
-    compare_auditType: function(s) {
-      var map = { '已通过': 'success', '审核中': 'warning', '已驳回': 'danger' };
-      return map[s] || 'info';
-    },
     compare_fetch: function() {
       var vm = this;
       this.compare_loading = true;
@@ -2812,7 +2798,6 @@ new Vue({
           diff_reason: f.diff_reason,
           reason_note: f.reason_note,
           improvement: f.improvement,
-          audit_status: f.audit_status,
           cancelled: !!f.cancelled,
         },
         { headers: { 'X-CSRFToken': this.csrfToken } })

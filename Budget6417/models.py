@@ -394,15 +394,11 @@ class OwnerMap(models.Model):
 
 
 class CompareNote(models.Model):
-    """比对说明（执行比对表的人工列：差异原因 / 原因说明 / 改进措施 / 审核状态 / 取消标记）
+    """比对说明（执行比对表的人工列：差异原因 / 原因说明 / 改进措施 / 取消标记）
 
     比对表本身由系统实时聚合（不落库），人工填写部分单独存本表，
     用 row_key（年度+预算编号+月份+类别+部门+MG+MT+CUST+ProjectCode 的 MD5）唯一定位一行。
     """
-    AUDIT_STATUS = (
-        ('未审核', '未审核'), ('审核中', '审核中'),
-        ('已通过', '已通过'), ('已驳回', '已驳回'),
-    )
 
     row_key = models.CharField('行标识', max_length=64, unique=True, db_index=True)
     year = models.IntegerField('年度', db_index=True)
@@ -418,7 +414,6 @@ class CompareNote(models.Model):
     diff_reason = models.CharField('差異原因', max_length=200, blank=True, default='')
     reason_note = models.TextField('原因說明', blank=True, default='')
     improvement = models.TextField('改進措施', blank=True, default='')
-    audit_status = models.CharField('審核狀態', max_length=20, choices=AUDIT_STATUS, blank=True, default='')
     cancelled = models.BooleanField('取消標記', default=False)
 
     updated_by = models.CharField('更新人', max_length=50, blank=True, default='')

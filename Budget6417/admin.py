@@ -7,6 +7,7 @@ from .models import (
     Budget, BudgetOut, ActualRow, EstimateVersion, EstimateRow,
     MatRule, CustAlias, CustBU, Machine, MachinePhase,
     PhaseChangeLog, CodeSeq, OwnerMap, ConfigLog, CategoryOption,
+    CompareNote,
 )
 
 
@@ -112,3 +113,15 @@ class CategoryOptionAdmin(admin.ModelAdmin):
     list_display = ('code', 'name', 'sort', 'active', 'updated_at')
     list_editable = ('name', 'sort', 'active')
     search_fields = ('code', 'name')
+
+
+@admin.register(CompareNote)
+class CompareNoteAdmin(admin.ModelAdmin):
+    """执行比对表的人工列（差异原因 / 原因说明 / 改进措施 / 取消标记）"""
+    list_display = ('budget_no', 'month', 'cat', 'dept', 'mg', 'mt', 'cust', 'pcode',
+                    'diff_reason', 'updated_by', 'updated_at')
+    list_filter = ('year', 'month', 'cat', 'cancelled')
+    search_fields = ('budget_no', 'pcode', 'dept', 'cust', 'diff_reason',
+                     'reason_note', 'improvement', 'updated_by', 'row_key')
+    readonly_fields = ('row_key', 'created_at', 'updated_at')
+    list_per_page = 500

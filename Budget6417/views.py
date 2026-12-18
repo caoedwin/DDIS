@@ -464,18 +464,25 @@ def _match_mt_from_rule(row_dict, matrule_list):
         # 取匹配对象的值
         src = str(row_dict.get(obj, '') or '')
 
+        # 关键词可用「或」/「|」分隔多个候选（如「ADAP 或 ADP」「W/L 或 WLAN」），命中任一即可；
+        # 注意不能按 '/' 拆分，否则「OLED/B」会被拆成「B」误命中大量描述
+        tokens = [t.strip() for t in re.split(r'或|\|', val) if t.strip()]
+
         try:
             if how == '包含':
-                if val and val in src:
+                src_u = src.upper()
+                if any(t.upper() in src_u for t in tokens):
                     return mt
             elif how == '等于':
-                if src == val:
+                src_u = src.strip().upper()
+                if any(src_u == t.upper() for t in tokens):
                     return mt
             elif how == '正则':
-                if re.search(val, src):
+                if re.search(val, src, re.I):
                     return mt
             elif how == '前缀':
-                if src.startswith(val):
+                src_u = src.upper()
+                if any(src_u.startswith(t.upper()) for t in tokens):
                     return mt
         except Exception as e:
             logger.warning('MatRule 匹配异常 priority=%s: %s', rule['priority'], e)
@@ -719,15 +726,19 @@ class BudgetViewSet(viewsets.ModelViewSet):
             return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
     def destroy(self, request, *args, **kwargs):
-        """逻辑删除，并释放编号（否则 unique 约束会让号码永久被占，导致后续编号跳号）"""
+        """逻辑删除：改号为 D{id}-{原编号} 释放流水，并同步下游引用（防孤儿 / 防串号）"""
         try:
             instance = self.get_object()
+            old_no = instance.no
             instance.deleted = True
-            if not instance.no.startswith('D'):
+            if not old_no.startswith('D'):
                 # 归档为 D{id}-{原编号}，长度上限 40；原编号得以回收给后续数据使用
-                instance.no = ('D{}-{}'.format(instance.id, instance.no))[:40]
+                instance.no = ('D{}-{}'.format(instance.id, old_no))[:40]
             instance.save(update_fields=['deleted', 'no'])
-            return Response({'ok': True})
+            # 推估行 / 实际挂接 / 比对说明 一并改号，否则会变成指向不存在编号的孤儿，
+            # 且流水被新预算复用后会把旧数据串到新预算上
+            synced = _sync_budget_refs(old_no, instance.no)
+            return Response({'ok': True, 'new_no': instance.no, 'synced_rows': synced})
         except Exception as e:
             logger.exception('BudgetViewSet.destroy fail')
             return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
@@ -840,10 +851,12 @@ class BudgetOutViewSet(viewsets.ModelViewSet):
             return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
     def destroy(self, request, *args, **kwargs):
+        """物理删除预算外：编号会被回收，先解除下游引用，避免串到新记录"""
         try:
             instance = self.get_object()
+            detached = _sync_budget_refs(instance.no, '')
             instance.delete()
-            return Response({'ok': True})
+            return Response({'ok': True, 'detached_rows': detached})
         except Exception as e:
             logger.exception('BudgetOutViewSet.destroy fail')
             return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
@@ -946,10 +959,13 @@ class ActualRowViewSet(viewsets.ModelViewSet):
                 qs = qs.filter(**{field + '__icontains': v})
 
         status = (request.query_params.get('match_status') or '').strip()
-        if status == 'matched':
-            qs = qs.exclude(budget_no='')
-        elif status == 'unmatched':
-            qs = qs.filter(budget_no='')
+        if status in ('matched', 'unmatched'):
+            # 只认有效预算编号：指向已作废 D 号的明细算「未匹配」
+            valid_nos = set(Budget.objects.filter(deleted=False).values_list('no', flat=True))
+            if status == 'matched':
+                qs = qs.filter(budget_no__in=valid_nos)
+            else:
+                qs = qs.exclude(budget_no__in=valid_nos)
 
         kw = (request.query_params.get('keyword') or '').strip()
         if kw:
@@ -1119,10 +1135,14 @@ class ActualRowViewSet(viewsets.ModelViewSet):
         if cat:
             qs = qs.filter(cat=cat)
         status = (request.query_params.get('match_status') or '').strip()
-        if status == 'matched':
-            qs = qs.exclude(budget_no='')
-        elif status == 'unmatched':
-            qs = qs.filter(budget_no='')
+        if status in ('matched', 'unmatched'):
+            # 只认有效预算编号：指向已作废 D 号的明细算「未挂接」
+            valid_nos = set(Budget.objects.filter(year=year, deleted=False)
+                            .values_list('no', flat=True))
+            if status == 'matched':
+                qs = qs.filter(budget_no__in=valid_nos)
+            else:
+                qs = qs.exclude(budget_no__in=valid_nos)
         kw = (request.query_params.get('keyword') or '').strip()
         if kw:
             qs = qs.filter(Q(order__icontains=kw) | Q(pca__icontains=kw) |
@@ -1153,6 +1173,9 @@ class ActualRowViewSet(viewsets.ModelViewSet):
                 assign_owner[key] = r['owner_assign']
 
         budgets = {b.no: b for b in Budget.objects.filter(year=year, deleted=False)}
+        # 已作废预算（D 号）仍被明细引用：保留其名称 / Category / 负责人，
+        # 让行内可追溯，且原负责人仍能重新挂接到有效预算
+        stale_map = {b.no: b for b in Budget.objects.filter(year=year, deleted=True)}
         # 实际明细里没有 ProjectName / Category，按 ProjectCode 回年度预算取（不依赖是否已挂接）
         pname_by_pcode, cg_by_pcode, owner_by_pcode = {}, {}, {}
         owners_by_pcode = {}   # ProjectCode -> set(负责人账号)，用于「负责人为空时反查」
@@ -1177,15 +1200,21 @@ class ActualRowViewSet(viewsets.ModelViewSet):
         for r in agg:
             key = tuple(r[f] or '' for f in fields)
             nos = sorted(assigned.get(key) or [])
-            bno = nos[0] if len(nos) == 1 else ''
-            b = budgets.get(bno)
+            bno_raw = nos[0] if len(nos) == 1 else ''
+            b = budgets.get(bno_raw)
+            # 指向已作废预算（D 号）或无效编号时：行内保留编号便于追溯，但视为「未挂接」
+            bno_stale = bool(bno_raw and b is None)
+            bno = bno_raw if b is not None else ''
             qty = float(r['qty'] or 0)
             amount = float(r['amount'] or 0)
 
             # 可编辑判定：管理员角色 或 该专案的负责人（挂接预算的 owners 优先，为空则按 ProjectCode 反查）
+            sb = stale_map.get(bno_raw) if bno_stale else None
             allowed = set()
             if b is not None:
                 allowed |= _parse_owner_accounts(b.owners)
+            if sb is not None:
+                allowed |= _parse_owner_accounts(sb.owners)
             allowed |= owners_by_pcode.get(r['order'] or '', set())
             can_edit = bool(is_manager or (my_account and my_account in allowed))
 
@@ -1195,26 +1224,34 @@ class ActualRowViewSet(viewsets.ModelViewSet):
                 'year': r['year'],
                 'month': r['month'],
                 'pcode': r['order'] or '',
-                'pname': (b.pname if b and b.pname else pname_by_pcode.get(r['order'] or '', '')),
+                'pname': (b.pname if b and b.pname
+                          else (sb.pname if sb and sb.pname
+                                else pname_by_pcode.get(r['order'] or '', ''))),
                 'dept': r['cost_ctr'] or '',
                 'mg': r['mg'] or '',
                 'mt': r['mt'] or '',
                 'cust': r['pca'] or '',
-                'category': (b.cg if b and b.cg else cg_by_pcode.get(r['order'] or '', '')),
+                'category': (b.cg if b and b.cg
+                             else (sb.cg if sb and sb.cg
+                                   else cg_by_pcode.get(r['order'] or '', ''))),
                 'price': round(amount / qty, 4) if qty else 0,
                 'qty': qty,
                 'amount': round(amount, 2),
                 'detail_rows': r['cnt'],
-                'budget_no': bno,
+                'budget_no': bno_raw,
+                'budget_no_stale': bno_stale,
                 'budget_nos': nos,
                 # 專案負責人（来自预算行 owners 显示串）+ 更新人（实际操作账号，自动记录）
-                'budget_owner': (b.owner if b and b.owner else owner_by_pcode.get(r['order'] or '', '')),
+                'budget_owner': (b.owner if b and b.owner
+                                 else (sb.owner if sb and sb.owner
+                                       else owner_by_pcode.get(r['order'] or '', ''))),
                 'owner': assign_owner.get(key, ''),
                 'can_edit': can_edit,
                 'assign_at': r['last_assign'].strftime('%Y-%m-%d %H:%M') if r['last_assign'] else '',
             })
 
-        matched = len([x for x in rows if x['budget_no']])
+        # 「已挂接」只认有效预算编号；指向已作废 D 号的算未挂接，需负责人重挂
+        matched = len([x for x in rows if x['budget_no'] and not x['budget_no_stale']])
         # 各月份行数：让页面直接看出「所有月份都在」，不是只查了某一个月
         month_counts = {}
         for x in rows:
@@ -1764,7 +1801,7 @@ class CompareViewSet(viewsets.ReadOnlyModelViewSet):
                 if not r['material_group'] and r['material_type']:
                     r['material_group'] = mg_of(r['material_type']) or mt_mg.get(r['material_type'], '')
 
-            # 人工列：从比对说明表回填（差异原因 / 原因说明 / 改进措施 / 审核状态 / 取消标记）
+            # 人工列：从比对说明表回填（差异原因 / 原因说明 / 改进措施 / 取消标记 / 更新人）
             notes = {n.row_key: n for n in CompareNote.objects.filter(year=year)}
             for r in rows:
                 n = notes.get(r['row_key'])
@@ -1774,7 +1811,6 @@ class CompareViewSet(viewsets.ReadOnlyModelViewSet):
                 r['diff_reason'] = n.diff_reason
                 r['reason_note'] = n.reason_note
                 r['improvement'] = n.improvement
-                r['audit_status'] = n.audit_status
                 r['cancelled'] = n.cancelled
                 r['updated_by'] = n.updated_by
 
@@ -1806,12 +1842,12 @@ class CompareViewSet(viewsets.ReadOnlyModelViewSet):
 
 @csrf_exempt
 def compare_note_save(request):
-    """保存比对说明（差異原因 / 原因說明 / 改進措施 / 審核狀態 / 取消標記）
+    """保存比对说明（差異原因 / 原因說明 / 改進措施 / 取消標記）
 
     POST /Budget6417/api/compare-note/save/
     body: {row_key, year, budget_no, month, type, dept_code, material_group,
            material_type, cust, project_code, diff_reason, reason_note,
-           improvement, audit_status, cancelled}
+           improvement, cancelled}
     """
     if not request.session.get('is_login', None):
         return JsonResponse({'ok': False, 'error': '未登录'}, status=401)
@@ -1843,7 +1879,6 @@ def compare_note_save(request):
             'diff_reason': (data.get('diff_reason') or '').strip()[:200],
             'reason_note': data.get('reason_note') or '',
             'improvement': data.get('improvement') or '',
-            'audit_status': (data.get('audit_status') or '').strip()[:20],
             'cancelled': bool(data.get('cancelled')),
             'updated_by': request.session.get('user_name') or request.session.get('account') or '',
         }
@@ -2510,6 +2545,29 @@ def compare_row_key(year, budget_no, month, cat, dept, mg, mt, cust, pcode):
     return hashlib.md5(raw.encode('utf-8')).hexdigest()
 
 
+def _sync_budget_refs(old_no, new_no):
+    """预算编号变更 / 作废时同步下游引用，避免孤儿与串号
+
+    - 预算内作废：编号改为 `D{id}-{原编号}` 并释放流水，下游一并改成新编号
+      → 新预算复用同一流水时字符串不同，不会命中旧推估 / 旧挂接
+    - 预算外删除：编号会被回收，下游置空解除关联，避免串到新记录
+    """
+    if not old_no or old_no == new_no:
+        return 0
+    n_actual = ActualRow.objects.filter(budget_no=old_no).update(budget_no=new_no)
+    n_est = EstimateRow.objects.filter(budget_no=old_no).update(budget_no=new_no)
+    for note in CompareNote.objects.filter(budget_no=old_no):
+        new_key = compare_row_key(note.year, new_no, note.month, note.cat, note.dept,
+                                  note.mg, note.mt, note.cust, note.pcode)
+        try:
+            note.budget_no = new_no
+            note.row_key = new_key
+            note.save(update_fields=['budget_no', 'row_key'])
+        except Exception as e:
+            logger.warning('CompareNote 同步失败 id=%s: %s', note.id, e)
+    return n_actual + n_est
+
+
 def build_compare_rows(budget_qs, actual_qs, estimate_qs=None, year=None):
     """
     输出③ 執行比對表：一行 = 預算編號 + 月份
@@ -2655,13 +2713,12 @@ def build_compare_rows(budget_qs, actual_qs, estimate_qs=None, year=None):
             'qty_variance': round(qty_var, 2),
             'price_variance': (round(price_var, 2) if price_var is not None else None),
             'is_extra': bool(rec is None or rec['is_out']),
-            # 人工列（差异原因 / 原因说明 / 改进措施 / 审核状态 / 取消标记）→ 由 CompareNote 提供
+            # 人工列（差异原因 / 原因说明 / 改进措施 / 取消标记 / 更新人）→ 由 CompareNote 提供
             'id': None,
             'diff_reason': '',
             'reason_note': '',
             'improvement': '',
             'updated_by': '',
-            'audit_status': '',
             'cancelled': False,
         }
         row['row_key'] = compare_row_key(
