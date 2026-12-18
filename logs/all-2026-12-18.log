@@ -450,3 +450,161 @@ Traceback (most recent call last):
     all_menu = menu[settings.ALL_MENU_KEY]
 TypeError: list indices must be integers or slices, not str
 [2026-12-18 15:33:45,674] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:33:45: tester/AnonymousUser/tester> None/None/None > 127.0.0.1/127.0.0.1 > <WSGIRequest: GET '/Budget6417/'>
+[2026-12-18 15:34:30,335] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:34:30: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/'>
+[2026-12-18 15:34:30,367] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/ 200 [0.16, 127.0.0.1:56504]
+[2026-12-18 15:34:30,396] [runserver.py:160] [runserver:log_action] [INFO]- WebSocket DISCONNECT /ws/msg/Reliability_Row_data/ [127.0.0.1:62130]
+[2026-12-18 15:34:30,491] [runserver.py:162] [runserver:log_action] [INFO]- WebSocket HANDSHAKING /ws/msg/Reliability_Row_data/ [127.0.0.1:58828]
+[2026-12-18 15:34:30,495] [runserver.py:158] [runserver:log_action] [INFO]- WebSocket CONNECT /ws/msg/Reliability_Row_data/ [127.0.0.1:58828]
+[2026-12-18 15:34:30,785] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:34:30: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/favicon.ico'>
+[2026-12-18 15:34:30,820] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /favicon.ico 200 [0.08, 127.0.0.1:56504]
+[2026-12-18 15:34:32,645] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:34:32: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/filter-options/?year=2026'>
+[2026-12-18 15:34:32,682] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/filter-options/?year=2026 200 [0.43, 127.0.0.1:56504]
+[2026-12-18 15:34:32,773] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:34:32: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/estimate-version/board/?year=2026'>
+[2026-12-18 15:34:32,788] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/estimate-version/board/?year=2026 200 [0.53, 127.0.0.1:55714]
+[2026-12-18 15:34:42,570] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:34:42: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/actual/exec/?year=2026&month=&cat=&match_status=&pcode=&cust=&dept=&keyword='>
+[2026-12-18 15:34:42,588] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/actual/exec/?year=2026&month=&cat=&match_status=&pcode=&cust=&dept=&keyword= 200 [0.24, 127.0.0.1:55714]
+[2026-12-18 15:34:53,458] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:34:53: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/'>
+[2026-12-18 15:34:53,505] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/ 200 [0.12, 127.0.0.1:55714]
+[2026-12-18 15:34:53,515] [runserver.py:160] [runserver:log_action] [INFO]- WebSocket DISCONNECT /ws/msg/Reliability_Row_data/ [127.0.0.1:58828]
+[2026-12-18 15:34:53,559] [runserver.py:162] [runserver:log_action] [INFO]- WebSocket HANDSHAKING /ws/msg/Reliability_Row_data/ [127.0.0.1:60545]
+[2026-12-18 15:34:53,563] [runserver.py:158] [runserver:log_action] [INFO]- WebSocket CONNECT /ws/msg/Reliability_Row_data/ [127.0.0.1:60545]
+[2026-12-18 15:34:53,777] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:34:53: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/favicon.ico'>
+[2026-12-18 15:34:53,807] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /favicon.ico 200 [0.06, 127.0.0.1:55714]
+[2026-12-18 15:34:58,748] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:34:58: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/actual/?post_month=&gl_acct=&match_status=&keyword=&page=1&page_size=200'>
+[2026-12-18 15:34:58,769] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/actual/?post_month=&gl_acct=&match_status=&keyword=&page=1&page_size=200 200 [0.18, 127.0.0.1:55714]
+[2026-12-18 15:34:59,833] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:34:59: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/filter-options/?year=2026'>
+[2026-12-18 15:34:59,849] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/filter-options/?year=2026 200 [0.37, 127.0.0.1:55714]
+[2026-12-18 15:34:59,972] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:34:59: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/estimate-version/board/?year=2026'>
+[2026-12-18 15:34:59,985] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/estimate-version/board/?year=2026 200 [0.51, 127.0.0.1:56504]
+[2026-12-18 15:35:19,956] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:35:19: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/'>
+[2026-12-18 15:35:19,997] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/ 200 [0.09, 127.0.0.1:56504]
+[2026-12-18 15:35:20,033] [runserver.py:160] [runserver:log_action] [INFO]- WebSocket DISCONNECT /ws/msg/Reliability_Row_data/ [127.0.0.1:60545]
+[2026-12-18 15:35:20,100] [runserver.py:162] [runserver:log_action] [INFO]- WebSocket HANDSHAKING /ws/msg/Reliability_Row_data/ [127.0.0.1:63735]
+[2026-12-18 15:35:20,104] [runserver.py:158] [runserver:log_action] [INFO]- WebSocket CONNECT /ws/msg/Reliability_Row_data/ [127.0.0.1:63735]
+[2026-12-18 15:35:20,321] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:35:20: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/favicon.ico'>
+[2026-12-18 15:35:20,363] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /favicon.ico 200 [0.08, 127.0.0.1:56504]
+[2026-12-18 15:35:23,853] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:35:23: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/filter-options/?year=2026'>
+[2026-12-18 15:35:23,868] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/filter-options/?year=2026 200 [0.40, 127.0.0.1:56504]
+[2026-12-18 15:35:23,966] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:35:23: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/estimate-version/board/?year=2026'>
+[2026-12-18 15:35:23,980] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/estimate-version/board/?year=2026 200 [0.51, 127.0.0.1:55714]
+[2026-12-18 15:36:00,565] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:36:00: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/actual/exec/?year=2026&month=&cat=&match_status=&pcode=&cust=&dept=&keyword='>
+[2026-12-18 15:36:00,583] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/actual/exec/?year=2026&month=&cat=&match_status=&pcode=&cust=&dept=&keyword= 200 [0.26, 127.0.0.1:55714]
+[2026-12-18 15:36:04,722] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:36:04: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/compare/?year=2026&month=&budget_no=&pcode=&cust=&type=&summary_desc=&machine=&only_diff=false'>
+[2026-12-18 15:36:04,741] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/compare/?year=2026&month=&budget_no=&pcode=&cust=&type=&summary_desc=&machine=&only_diff=false 200 [1.02, 127.0.0.1:55714]
+[2026-12-18 15:39:58,768] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:39:58: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/'>
+[2026-12-18 15:39:58,829] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/ 200 [0.13, 127.0.0.1:64927]
+[2026-12-18 15:39:58,846] [runserver.py:160] [runserver:log_action] [INFO]- WebSocket DISCONNECT /ws/msg/Reliability_Row_data/ [127.0.0.1:63735]
+[2026-12-18 15:39:58,951] [runserver.py:162] [runserver:log_action] [INFO]- WebSocket HANDSHAKING /ws/msg/Reliability_Row_data/ [127.0.0.1:56781]
+[2026-12-18 15:39:58,954] [runserver.py:158] [runserver:log_action] [INFO]- WebSocket CONNECT /ws/msg/Reliability_Row_data/ [127.0.0.1:56781]
+[2026-12-18 15:39:59,241] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:39:59: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/favicon.ico'>
+[2026-12-18 15:39:59,278] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /favicon.ico 200 [0.08, 127.0.0.1:64927]
+[2026-12-18 15:40:01,915] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:40:01: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/filter-options/?year=2026'>
+[2026-12-18 15:40:01,930] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/filter-options/?year=2026 200 [0.39, 127.0.0.1:64927]
+[2026-12-18 15:40:02,040] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:40:02: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/estimate-version/board/?year=2026'>
+[2026-12-18 15:40:02,053] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/estimate-version/board/?year=2026 200 [0.51, 127.0.0.1:65048]
+[2026-12-18 15:40:09,226] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:40:09: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/actual/exec/?year=2026&month=&cat=&match_status=&pcode=&cust=&dept=&keyword='>
+[2026-12-18 15:40:09,248] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/actual/exec/?year=2026&month=&cat=&match_status=&pcode=&cust=&dept=&keyword= 200 [0.27, 127.0.0.1:65048]
+[2026-12-18 15:40:14,557] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:40:14: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/'>
+[2026-12-18 15:40:14,602] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/ 200 [0.14, 127.0.0.1:65048]
+[2026-12-18 15:40:14,624] [runserver.py:160] [runserver:log_action] [INFO]- WebSocket DISCONNECT /ws/msg/Reliability_Row_data/ [127.0.0.1:56781]
+[2026-12-18 15:40:14,667] [runserver.py:162] [runserver:log_action] [INFO]- WebSocket HANDSHAKING /ws/msg/Reliability_Row_data/ [127.0.0.1:62263]
+[2026-12-18 15:40:14,670] [runserver.py:158] [runserver:log_action] [INFO]- WebSocket CONNECT /ws/msg/Reliability_Row_data/ [127.0.0.1:62263]
+[2026-12-18 15:40:14,886] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:40:14: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/favicon.ico'>
+[2026-12-18 15:40:14,929] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /favicon.ico 200 [0.08, 127.0.0.1:65048]
+[2026-12-18 15:40:16,553] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:40:16: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/filter-options/?year=2026'>
+[2026-12-18 15:40:16,589] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/filter-options/?year=2026 200 [0.39, 127.0.0.1:65048]
+[2026-12-18 15:40:16,706] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:40:16: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/estimate-version/board/?year=2026'>
+[2026-12-18 15:40:16,721] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/estimate-version/board/?year=2026 200 [0.53, 127.0.0.1:64927]
+[2026-12-18 15:42:32,386] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:42:32: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/'>
+[2026-12-18 15:42:32,406] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/ 200 [0.06, 127.0.0.1:63609]
+[2026-12-18 15:42:32,422] [runserver.py:160] [runserver:log_action] [INFO]- WebSocket DISCONNECT /ws/msg/Reliability_Row_data/ [127.0.0.1:62263]
+[2026-12-18 15:42:32,491] [runserver.py:162] [runserver:log_action] [INFO]- WebSocket HANDSHAKING /ws/msg/Reliability_Row_data/ [127.0.0.1:55252]
+[2026-12-18 15:42:32,494] [runserver.py:158] [runserver:log_action] [INFO]- WebSocket CONNECT /ws/msg/Reliability_Row_data/ [127.0.0.1:55252]
+[2026-12-18 15:42:32,737] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:42:32: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/favicon.ico'>
+[2026-12-18 15:42:32,761] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /favicon.ico 200 [0.06, 127.0.0.1:63609]
+[2026-12-18 15:42:34,740] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:42:34: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/filter-options/?year=2026'>
+[2026-12-18 15:42:34,772] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/filter-options/?year=2026 200 [0.41, 127.0.0.1:63609]
+[2026-12-18 15:42:34,862] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:42:34: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/estimate-version/board/?year=2026'>
+[2026-12-18 15:42:34,877] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/estimate-version/board/?year=2026 200 [0.51, 127.0.0.1:50060]
+[2026-12-18 15:42:39,404] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:42:39: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/compare/?year=2026&month=&budget_no=&pcode=&cust=&type=&summary_desc=&machine=&only_diff=false'>
+[2026-12-18 15:42:39,425] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/compare/?year=2026&month=&budget_no=&pcode=&cust=&type=&summary_desc=&machine=&only_diff=false 200 [0.98, 127.0.0.1:50060]
+[2026-12-18 15:42:40,420] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:42:40: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/actual/exec/?year=2026&month=&cat=&match_status=&pcode=&cust=&dept=&keyword='>
+[2026-12-18 15:42:40,436] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/actual/exec/?year=2026&month=&cat=&match_status=&pcode=&cust=&dept=&keyword= 200 [0.25, 127.0.0.1:50060]
+[2026-12-18 15:42:42,318] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:42:42: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/actual/exec/?year=2026&month=&cat=&match_status=&pcode=&cust=&dept=&keyword='>
+[2026-12-18 15:42:42,333] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/actual/exec/?year=2026&month=&cat=&match_status=&pcode=&cust=&dept=&keyword= 200 [0.27, 127.0.0.1:50060]
+[2026-12-18 15:42:42,910] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:42:42: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/actual/exec/?year=2026&month=&cat=&match_status=&pcode=&cust=&dept=&keyword='>
+[2026-12-18 15:42:42,928] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/actual/exec/?year=2026&month=&cat=&match_status=&pcode=&cust=&dept=&keyword= 200 [0.26, 127.0.0.1:50060]
+[2026-12-18 15:42:43,259] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:42:43: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/actual/exec/?year=2026&month=&cat=&match_status=&pcode=&cust=&dept=&keyword='>
+[2026-12-18 15:42:43,278] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/actual/exec/?year=2026&month=&cat=&match_status=&pcode=&cust=&dept=&keyword= 200 [0.23, 127.0.0.1:50060]
+[2026-12-18 15:42:45,138] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:42:45: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/actual/?post_month=&gl_acct=&match_status=&keyword=&page=1&page_size=200'>
+[2026-12-18 15:42:45,149] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/actual/?post_month=&gl_acct=&match_status=&keyword=&page=1&page_size=200 200 [0.13, 127.0.0.1:50060]
+[2026-12-18 15:44:49,630] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:44:49: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/'>
+[2026-12-18 15:44:49,671] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/ 200 [0.09, 127.0.0.1:55581]
+[2026-12-18 15:44:49,694] [runserver.py:160] [runserver:log_action] [INFO]- WebSocket DISCONNECT /ws/msg/Reliability_Row_data/ [127.0.0.1:55252]
+[2026-12-18 15:44:49,749] [runserver.py:162] [runserver:log_action] [INFO]- WebSocket HANDSHAKING /ws/msg/Reliability_Row_data/ [127.0.0.1:53947]
+[2026-12-18 15:44:49,753] [runserver.py:158] [runserver:log_action] [INFO]- WebSocket CONNECT /ws/msg/Reliability_Row_data/ [127.0.0.1:53947]
+[2026-12-18 15:44:50,015] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:44:50: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/favicon.ico'>
+[2026-12-18 15:44:50,048] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /favicon.ico 200 [0.07, 127.0.0.1:55581]
+[2026-12-18 15:44:52,742] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:44:52: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/filter-options/?year=2026'>
+[2026-12-18 15:44:52,776] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/filter-options/?year=2026 200 [0.43, 127.0.0.1:55581]
+[2026-12-18 15:44:52,908] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:44:52: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/estimate-version/board/?year=2026'>
+[2026-12-18 15:44:52,926] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/estimate-version/board/?year=2026 200 [0.58, 127.0.0.1:60462]
+[2026-12-18 15:44:55,428] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:44:55: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/compare/?year=2026&month=&budget_no=&pcode=&cust=&type=&summary_desc=&machine=&only_diff=false'>
+[2026-12-18 15:44:55,451] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/compare/?year=2026&month=&budget_no=&pcode=&cust=&type=&summary_desc=&machine=&only_diff=false 200 [0.94, 127.0.0.1:60462]
+[2026-12-18 15:44:56,933] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:44:56: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/actual/exec/?year=2026&month=&cat=&match_status=&pcode=&cust=&dept=&keyword='>
+[2026-12-18 15:44:56,947] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/actual/exec/?year=2026&month=&cat=&match_status=&pcode=&cust=&dept=&keyword= 200 [0.26, 127.0.0.1:60462]
+[2026-12-18 15:45:17,742] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:45:17: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/actual/exec/?year=2026&month=&cat=&match_status=&pcode=&cust=C38AIO&dept=&keyword='>
+[2026-12-18 15:45:17,761] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/actual/exec/?year=2026&month=&cat=&match_status=&pcode=&cust=C38AIO&dept=&keyword= 200 [0.14, 127.0.0.1:60462]
+[2026-12-18 15:45:19,861] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:45:19: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/actual/exec/?year=2026&month=&cat=&match_status=&pcode=&cust=C38AIO&dept=KMU0BQAAA0&keyword='>
+[2026-12-18 15:45:19,876] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/actual/exec/?year=2026&month=&cat=&match_status=&pcode=&cust=C38AIO&dept=KMU0BQAAA0&keyword= 200 [0.12, 127.0.0.1:60462]
+[2026-12-18 15:47:13,628] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:47:13: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/actual/exec/?year=2026&month=&cat=&match_status=&pcode=&cust=C38AIO&dept=KMU0BQAAA0&keyword='>
+[2026-12-18 15:47:13,645] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/actual/exec/?year=2026&month=&cat=&match_status=&pcode=&cust=C38AIO&dept=KMU0BQAAA0&keyword= 200 [0.12, 127.0.0.1:64457]
+[2026-12-18 15:47:49,204] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:47:49: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/'>
+[2026-12-18 15:47:49,244] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/ 200 [0.10, 127.0.0.1:64457]
+[2026-12-18 15:47:49,263] [runserver.py:160] [runserver:log_action] [INFO]- WebSocket DISCONNECT /ws/msg/Reliability_Row_data/ [127.0.0.1:53947]
+[2026-12-18 15:47:49,349] [runserver.py:162] [runserver:log_action] [INFO]- WebSocket HANDSHAKING /ws/msg/Reliability_Row_data/ [127.0.0.1:60970]
+[2026-12-18 15:47:49,352] [runserver.py:158] [runserver:log_action] [INFO]- WebSocket CONNECT /ws/msg/Reliability_Row_data/ [127.0.0.1:60970]
+[2026-12-18 15:47:49,675] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:47:49: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/favicon.ico'>
+[2026-12-18 15:47:49,697] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /favicon.ico 200 [0.07, 127.0.0.1:64457]
+[2026-12-18 15:47:52,371] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:47:52: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/filter-options/?year=2026'>
+[2026-12-18 15:47:52,405] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/filter-options/?year=2026 200 [0.46, 127.0.0.1:64457]
+[2026-12-18 15:47:52,501] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:47:52: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/estimate-version/board/?year=2026'>
+[2026-12-18 15:47:52,514] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/estimate-version/board/?year=2026 200 [0.56, 127.0.0.1:59885]
+[2026-12-18 15:47:54,318] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:47:54: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/actual/exec/?year=2026&month=&cat=&match_status=&pcode=&cust=&dept=&keyword='>
+[2026-12-18 15:47:54,335] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/actual/exec/?year=2026&month=&cat=&match_status=&pcode=&cust=&dept=&keyword= 200 [0.22, 127.0.0.1:59885]
+[2026-12-18 15:47:58,198] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:47:58: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/compare/?year=2026&month=&budget_no=&pcode=&cust=&type=&summary_desc=&machine=&only_diff=false'>
+[2026-12-18 15:47:58,218] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/compare/?year=2026&month=&budget_no=&pcode=&cust=&type=&summary_desc=&machine=&only_diff=false 200 [0.95, 127.0.0.1:59885]
+[2026-12-18 15:48:05,485] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:48:05: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/cost/?year=2026'>
+[2026-12-18 15:48:05,519] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/cost/?year=2026 200 [0.61, 127.0.0.1:59885]
+[2026-12-18 15:48:06,085] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 15:48:06: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/cost/bu-monthly/?year=2026&bu=PCRD3'>
+[2026-12-18 15:48:06,119] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/cost/bu-monthly/?year=2026&bu=PCRD3 200 [1.21, 127.0.0.1:64457]
+[2026-12-18 16:01:11,378] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 16:01:11: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/budget/?keyword=&cust=&type=&dept=&category=&machine='>
+[2026-12-18 16:01:11,426] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/budget/?keyword=&cust=&type=&dept=&category=&machine= 200 [0.25, 127.0.0.1:51739]
+[2026-12-18 16:01:11,476] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 16:01:11: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/budget-out/'>
+[2026-12-18 16:01:11,490] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/budget-out/ 200 [0.26, 127.0.0.1:65200]
+[2026-12-18 16:01:23,970] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 16:01:23: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/owner-map/'>
+[2026-12-18 16:01:23,985] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/owner-map/ 200 [0.08, 127.0.0.1:65200]
+[2026-12-18 16:01:24,071] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 16:01:24: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/config/options/?year=2026'>
+[2026-12-18 16:01:24,084] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/config/options/?year=2026 200 [0.17, 127.0.0.1:51739]
+[2026-12-18 16:02:35,585] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 16:02:35: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/budget/?year=2026'>
+[2026-12-18 16:02:35,598] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/budget/?year=2026 200 [0.14, 127.0.0.1:50554]
+[2026-12-18 16:10:00,134] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 16:10:00: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/phase-change/'>
+[2026-12-18 16:10:00,179] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/phase-change/ 200 [0.19, 127.0.0.1:55122]
+[2026-12-18 16:10:00,213] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 16:10:00: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/mat-rule/'>
+[2026-12-18 16:10:00,224] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/mat-rule/ 200 [0.16, 127.0.0.1:58224]
+[2026-12-18 16:10:00,269] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 16:10:00: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/cust-alias/'>
+[2026-12-18 16:10:00,282] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/cust-alias/ 200 [0.22, 127.0.0.1:57445]
+[2026-12-18 16:10:00,314] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 16:10:00: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/cust-bu/'>
+[2026-12-18 16:10:00,331] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/cust-bu/ 200 [0.26, 127.0.0.1:61406]
+[2026-12-18 16:10:00,374] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 16:10:00: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/machine/'>
+[2026-12-18 16:10:00,390] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/machine/ 200 [0.32, 127.0.0.1:50060]
+[2026-12-18 16:10:00,425] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 16:10:00: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/category-option/'>
+[2026-12-18 16:10:00,441] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/category-option/ 200 [0.37, 127.0.0.1:51154]
+[2026-12-18 16:10:00,457] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 16:10:00: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/machine-phase/'>
+[2026-12-18 16:10:00,467] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/machine-phase/ 200 [0.28, 127.0.0.1:55122]
+[2026-12-18 16:10:00,493] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 16:10:00: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/config/readiness/?year=2026'>
+[2026-12-18 16:10:00,504] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/config/readiness/?year=2026 200 [0.28, 127.0.0.1:58224]
+[2026-12-18 16:10:00,540] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 16:10:00: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/config-log/'>
+[2026-12-18 16:10:00,553] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/config-log/ 200 [0.27, 127.0.0.1:57445]
+[2026-12-18 16:10:09,382] [UserIP.py:93] [UserIP:process_response] [INFO]- 2026-12-18 16:10:09: C1010S3/edwin/Edwin> None/None/None > 127.0.0.1/127.0.0.1 > <AsgiRequest: GET '/Budget6417/api/phase-change/'>
+[2026-12-18 16:10:09,413] [runserver.py:141] [runserver:log_action] [INFO]- HTTP GET /Budget6417/api/phase-change/ 200 [0.05, 127.0.0.1:57445]

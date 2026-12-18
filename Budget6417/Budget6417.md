@@ -44,7 +44,7 @@ Budget6417/
 
 | # | 页面 / Tab | 路由 | 主要数据来源 | 写操作 |
 |---|---|---|---|---|
-| ① | 年度预算（预算内 N + 预算外专案推估登记 T） | `/Budget6417/` tab=budget | `Budget`、`BudgetOut`、`CategoryOption`、`PersonalInfo.Departments`、`app01.UserInfo`、`Machine` | 新增/编辑/删除、Excel 上传 |
+| ① | 年度预算（预算内 N + 预算外专案推估登记 T + 预算外 W） | `/Budget6417/` tab=budget | `Budget`、`BudgetOut`、`CategoryOption`、`PersonalInfo.Departments`、`app01.UserInfo`、`Machine` | 管理员：新增/编辑/删除/Excel 上传；**普通用户：只读 N、可新增 T、只读 W** |
 | ② | 月度明细 | tab=actual | `ActualRow` | Excel 上传、清空当年数据（admin） |
 | ③ | 月度推估 | tab=estimate | `Budget`/`BudgetOut`（N + T/W/E）、`EstimateVersion`、`EstimateRow` | 添加/删除推估组、新增推估编号 E |
 | ④ | 實際月度執行 | tab=exec | `ActualRow`（聚合）、`Budget`/`BudgetOut`（校验与负责人） | 挂接 `對應預算編號`、一键生成预算外 W 编号 |
@@ -54,7 +54,13 @@ Budget6417/
 
 ### 2.1 页面运行逻辑要点
 
-**① 年度预算**
+**① 年度预算**（页内三张表）
+- ① 预算内（N）、② 预算外专案推估登记（T）、③ 预算外（W，實際月度執行自动生成，只读），W 与 T 分开显示，不再混在一张表。
+- **权限分级**：
+  - `admin` / `DQA_C38_Budget6417_admin`：三张表均可新增 / 编辑 / 删除 / Excel 上传。
+  - 其他登录用户：预算内（N）与预算外（W）**只读**（可搜索、可筛选）；可**新增预算外专案推估登记（T）**，但不能编辑 / 删除已有的 T 记录（后端 `BudgetOutPermission` 校验，PUT/PATCH/DELETE 返回 403）。
+- 编号由系统生成：`N-` 预算内、`T-` 预算外专案、`W-` 執行頁生成、`E-` 推估编号；金额 = 数量 × 单价（不落库）。
+- `GET /api/budget-out/?prefix=T|W|E` 按前缀分表取数。
 - 一行 = 一条预算（`Budget` 预算内 / `BudgetOut` 预算外），12 个月数量 + 单价，金额 = 单价 × 数量（不存库）。
 - 保存时**自动生成预算编号**（见 4.1），**自动带出 Material_Group**（`mg_of(MT)`）。
 - 预算是**预算内 / 预算外完全独立**的两个表与编号池；预算外保存后仍可编辑，编辑时编号不变。
@@ -131,7 +137,7 @@ Budget6417/
 - 接口：`GET /api/cost/?year=`（明细）、`GET /api/cost/?year=&bu=`（按客户汇总）、`GET /api/cost/bu-monthly/?year=&bu=`（BU 月度，对应費用比較1）。
 
 **⚙ 配置**（8 个子 tab，**仅 `admin` / `DQA_C38_Budget6417_admin` 可打开**）
-1. 预算编码规则（`CodeSeq`，只读展示已用流水）
+1. 预算编码规则（**只读**：上半 = N/T/W/E 四类规则定义，下半 = 各「前缀 + 年度 + 部门」的已用条数 / 最大流水 / 可回收空号 / 下一个编号。数据由 `GET /api/code-rule/` 实时统计 `Budget` + `BudgetOut`，不读 `CodeSeq` 表——该表只在 Excel 上传时更新，手工新增的编号不会进表）
 2. 物料分类规则（`MatRule`，22 条，优先级匹配 MT → MG；支持 Excel 导入）
 3. 客户别名映射（`CustAlias`，预算侧 CUST ↔ 明细侧 PCA）
 4. 客户 BU 对应（`CustBU`）
@@ -366,6 +372,20 @@ erDiagram
 - 预算实际使用的 Category 值：`NPI / INV / OSR / SW SUS`。
 
 ### 8.2 物料分类规则（22 条，全部 `since_year = 2026`）
+
+**规则变更只影响未来数据，不回改已存在数据**（已确认的实现事实）：
+
+| 环节 | 行为 |
+|---|---|
+| 明细上传（`ActualRow`） | 按规则匹配一次 `mt`，`mg = mg_of(mt)`，**落库存字段** |
+| 重复上传同一 `mat_doc + line` | **直接跳过**（计入 `skipped`），不会用新规则覆盖旧行的 `mt/mg` |
+| 查询 / 比对 / 费用比较 / 推估 | 一律读已存储的 `mt/mg`，不实时重算 |
+| 预算侧 | `Matrial_Type` 来自 Excel 预算明细，`Material_Group` 由代码固定映射 `MG_BY_MT` 得出，与规则表无关 |
+| 比对表 MG 空值 | 预算行 MG 为空时按当前规则补齐（实时，属展示层；这是唯一会随规则变化的地方） |
+
+**变更留痕（`ConfigLog`）**：规则的新增 / 修改 / 删除（页面接口与 Django Admin）都会写一条记录，含操作人、时间、变更前后值（`{"字段": {"old":…, "new":…}}`）；Excel 批量导入记一条汇总（导入 / 更新条数）。可在 Admin「配置变更历史」查看。
+
+**已知限制**：规则表按 `obj` 唯一、不保留历年多版本，`since_year` 目前仅作标记；因此**补录历史年度明细时仍用当前规则**。已落库数据不受影响。
 
 | 优先级 | 匹配对象 | 方式 | 取值 | MT | MG |
 |---|---|---|---|---|---|

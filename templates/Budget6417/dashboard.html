@@ -214,12 +214,14 @@
     <!-- ============================================================ -->
     <!-- Tab 1: 年度预算（含预算内 + 预算外）                         -->
     <!-- ============================================================ -->
-    <el-tab-pane label="① 年度预算" name="budget" v-if="canManage">
+    <el-tab-pane label="① 年度预算" name="budget">
 
       <!-- 顶部说明（与原型一致） -->
       <div class="proto-note info">
         <span class="ni">i</span>
-        <div><strong>输入① 年度预算</strong> — 一行 = 一个预算编码，含 12 个月数量与单价；金额 = 数量 × 单价。预算编码由系统生成且唯一，格式 <span class="mono">&lt;内/外&gt;-&lt;年度&gt;-&lt;部门代码&gt;-&lt;3 位流水&gt;</span>，示例 <span class="mono">N-2026-KMU0BQAAB0-001</span>。退还行数量为负数。</div>
+        <div><strong>输入① 年度预算</strong> — 一行 = 一个预算编码，含 12 个月数量与单价；金额 = 数量 × 单价。预算编码由系统生成且唯一，格式 <span class="mono">&lt;内/外&gt;-&lt;年度&gt;-&lt;部门代码&gt;-&lt;3 位流水&gt;</span>，示例 <span class="mono">N-2026-KMU0BQAAB0-001</span>。退还行数量为负数。
+          <br><strong>权限</strong>：<span v-if="canManage">管理员可维护预算内、预算外与 W 表全部内容。</span><span v-else>当前账号仅可<strong>搜索查看</strong>预算内（N）与预算外（W），可<strong>新增预算外专案推估登记（T）</strong>，不能编辑或删除。</span>
+        </div>
       </div>
 
       <!-- 搜索栏 -->
@@ -239,8 +241,8 @@
         <el-button type="primary" size="small" icon="el-icon-search" @click="budget_fetch">搜索</el-button>
         <el-button size="small" icon="el-icon-refresh" @click="budget_resetSearch">重置</el-button>
         <div style="flex:1"></div>
-        <el-button size="small" icon="el-icon-upload2" @click="budget_uploadDialogVisible = true">Excel 上传</el-button>
-        <el-button type="primary" size="small" icon="el-icon-plus" @click="budget_openEdit(null)">新增预算</el-button>
+        <el-button v-if="canManage" size="small" icon="el-icon-upload2" @click="budget_uploadDialogVisible = true">Excel 上传</el-button>
+        <el-button v-if="canManage" type="primary" size="small" icon="el-icon-plus" @click="budget_openEdit(null)">新增预算</el-button>
       </div>
 
       <!-- 预算内表格 -->
@@ -253,7 +255,8 @@
           <el-table-column type="selection" width="45"></el-table-column>
           <el-table-column label="預算編號" prop="no" width="150">
             <template slot-scope="scope">
-              <el-link type="primary" @click="budget_openEdit(scope.row)">[[ scope.row.no ]]</el-link>
+              <el-link v-if="canManage" type="primary" @click="budget_openEdit(scope.row)">[[ scope.row.no ]]</el-link>
+              <span v-else>[[ scope.row.no ]]</span>
             </template>
           </el-table-column>
           <el-table-column label="類別" prop="cat" width="80"></el-table-column>
@@ -338,13 +341,12 @@
               <span v-else>-</span>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="160">
+          <el-table-column v-if="canManage" label="操作" width="160">
             <template slot-scope="scope">
               <el-button type="text" size="mini" icon="el-icon-edit" @click="budget_openEdit(scope.row)">编辑</el-button>
               <el-button type="text" size="mini" icon="el-icon-delete" style="color:#F56C6C" @click="budget_deleteRow(scope.row)">删除</el-button>
             </template>
-          </el-table-column>
-        </el-table>
+          </el-table-column>        </el-table>
       </el-card>
 
       <!-- 预算外表格 -->
@@ -354,6 +356,48 @@
           <el-button type="success" size="small" icon="el-icon-plus" @click="budget_openOutEdit(null)">+ 新增预算外专案</el-button>
         </div>
         <el-table :data="budgetOutList" border stripe size="small" v-loading="budget_loadingOut" height="300">
+          <el-table-column label="預算編號" prop="no" width="150" fixed></el-table-column>          <el-table-column label="類別" prop="cat" width="80"></el-table-column>
+          <el-table-column label="預算部門代碼" prop="dept" width="110"></el-table-column>
+          <el-table-column label="預算負責人" prop="owners" width="160">
+            <template slot-scope="scope">
+              <span>[[ budget_ownersText(scope.row) ]]</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="Material_Group" prop="mg" width="120"></el-table-column>
+          <el-table-column label="Matrial_Type" prop="mt" width="110"></el-table-column>
+          <el-table-column label="CUST" prop="cust" width="100"></el-table-column>
+          <el-table-column label="Category" prop="cg" width="100"></el-table-column>
+          <el-table-column label="ProjectCode" prop="pcode" width="120"></el-table-column>
+          <el-table-column label="ProjectName" prop="pname" width="160" show-overflow-tooltip></el-table-column>
+          <el-table-column label="單價(CNY)" prop="price" width="100"></el-table-column>
+          <el-table-column label="12 月数量（有数月份）" width="230" show-overflow-tooltip>
+            <template slot-scope="scope">
+              <span class="sub">[[ budget_monthText(scope.row) ]]</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="總數量" width="90" align="right">
+            <template slot-scope="scope">[[ budget_sumQty(scope.row) ]]</template>
+          </el-table-column>
+          <el-table-column label="總金額" width="100" align="right">
+            <template slot-scope="scope">¥[[ budget_totalAmount(scope.row) ]]</template>
+          </el-table-column>
+          <el-table-column v-if="canManage" label="操作" width="140" fixed="right">
+            <template slot-scope="scope">
+              <el-button type="text" size="mini" icon="el-icon-edit" @click="budget_openOutEdit(scope.row)">编辑</el-button>
+              <el-button type="text" size="mini" icon="el-icon-delete" style="color:#F56C6C" @click="budget_deleteOutRow(scope.row)">删除</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+      </el-card>
+
+      <!-- 预算外（執行頁自动生成，W 开头）— 只读，挂在预算外下方单独显示 -->
+      <el-card class="table-card out-table" shadow="hover">
+        <div class="card-header">
+          <h3>③ 预算外（實際月度執行自動生成，编号 W 开头）</h3>
+          <el-tag>共 [[ budgetOutWList.length ]] 條 · 只读</el-tag>
+        </div>
+        <el-table :data="budgetOutWList" border stripe size="small" v-loading="budget_loadingOutW" height="240"
+                  empty-text="還沒有自動生成的預算外編號（在「實際月度執行」頁找不到對應編號時點「選擇預算外」即生成）">
           <el-table-column label="預算編號" prop="no" width="150" fixed></el-table-column>
           <el-table-column label="類別" prop="cat" width="80"></el-table-column>
           <el-table-column label="預算部門代碼" prop="dept" width="110"></el-table-column>
@@ -380,12 +424,7 @@
           <el-table-column label="總金額" width="100" align="right">
             <template slot-scope="scope">¥[[ budget_totalAmount(scope.row) ]]</template>
           </el-table-column>
-          <el-table-column label="操作" width="140" fixed="right">
-            <template slot-scope="scope">
-              <el-button type="text" size="mini" icon="el-icon-edit" @click="budget_openOutEdit(scope.row)">编辑</el-button>
-              <el-button type="text" size="mini" icon="el-icon-delete" style="color:#F56C6C" @click="budget_deleteOutRow(scope.row)">删除</el-button>
-            </template>
-          </el-table-column>
+          <el-table-column label="登记原因" prop="note" width="220" show-overflow-tooltip></el-table-column>
         </el-table>
       </el-card>
 
@@ -1524,27 +1563,55 @@
 
         <!-- Tab 1: 预算编码规则 -->
         <el-tab-pane label="预算编码规则" name="code-seq">
-          <div class="tab-toolbar">
-            <el-input v-model="codeSeqFilter" placeholder="搜索规则名/前缀" clearable size="small"></el-input>
-            <div style="flex:1"></div>
-            <el-button type="primary" size="small" icon="el-icon-plus" @click="config_openEditCodeSeq(null)">新增规则</el-button>
+          <div class="proto-note info" style="margin-bottom:10px;">
+            <span class="ni">i</span>
+            <div><strong>预算编码规则</strong> — 编码由系统生成，<strong>只读、不可新增或修改</strong>。格式 <span class="mono">&lt;前缀&gt;-&lt;年度&gt;-&lt;部门代码&gt;-&lt;3 位流水&gt;</span>；N / T / W / E 四类各自独立流水池，同一年度同一部门各自从 001 起。下表「流水使用情况」实时统计自现有预算数据。</div>
           </div>
-          <el-table :data="config_filteredCodeSeq" border stripe size="small" v-loading="config_loadingCodeSeq" height="420">
-            <el-table-column label="名称" prop="name" width="150"></el-table-column>
-            <el-table-column label="前缀" prop="prefix" width="100"></el-table-column>
-            <el-table-column label="年份占位" prop="year_tag" width="110"></el-table-column>
-            <el-table-column label="序号长度" prop="seq_len" width="100" align="right"></el-table-column>
-            <el-table-column label="当前序号" prop="cur_seq" width="100" align="right"></el-table-column>
-            <el-table-column label="预览下一个" width="150">
-              <template slot-scope="scope"><el-tag type="info" size="small">[[ config_previewNext(scope.row) ]]</el-tag></template>
-            </el-table-column>
-            <el-table-column label="操作" width="160" fixed="right">
-              <template slot-scope="scope">
-                <el-button type="text" size="mini" icon="el-icon-edit" @click="config_openEditCodeSeq(scope.row)">编辑</el-button>
-                <el-button type="text" size="mini" icon="el-icon-delete" style="color:#F56C6C" @click="config_deleteCodeSeq(scope.row)">删除</el-button>
-              </template>
-            </el-table-column>
-          </el-table>
+
+          <el-card shadow="never" style="margin-bottom:12px;">
+            <div slot="header"><span>规则定义</span></div>
+            <el-table :data="config_codeRules" border stripe size="small">
+              <el-table-column label="前缀" prop="prefix" width="70" align="center">
+                <template slot-scope="scope"><el-tag size="small">[[ scope.row.prefix ]]</el-tag></template>
+              </el-table-column>
+              <el-table-column label="名称" prop="name" width="180"></el-table-column>
+              <el-table-column label="编码格式" prop="format" width="270">
+                <template slot-scope="scope"><span class="mono">[[ scope.row.format ]]</span></template>
+              </el-table-column>
+              <el-table-column label="示例" prop="example" width="220">
+                <template slot-scope="scope"><span class="mono">[[ scope.row.example ]]</span></template>
+              </el-table-column>
+              <el-table-column label="生成入口" prop="source" width="300" show-overflow-tooltip></el-table-column>
+              <el-table-column label="流水池" prop="pool" width="220" show-overflow-tooltip></el-table-column>
+              <el-table-column label="释放规则" prop="recycle" show-overflow-tooltip></el-table-column>
+            </el-table>
+          </el-card>
+
+          <el-card shadow="never">
+            <div slot="header">
+              <span>流水使用情况（实时统计，只读）</span>
+              <el-tag style="margin-left:8px;">共 [[ config_codeSeqList.length ]] 组</el-tag>
+              <el-input v-model="codeSeqFilter" placeholder="筛选 前缀/年度/部门" clearable size="small"
+                        style="width:230px; float:right;"></el-input>
+            </div>
+            <el-table :data="config_filteredCodeSeq" border stripe size="small" v-loading="config_loadingCodeSeq" height="380">
+              <el-table-column label="前缀" prop="prefix" width="80" align="center">
+                <template slot-scope="scope"><el-tag size="small">[[ scope.row.prefix ]]</el-tag></template>
+              </el-table-column>
+              <el-table-column label="年度" prop="year" width="90" align="right"></el-table-column>
+              <el-table-column label="部门代码" prop="dept" width="150"></el-table-column>
+              <el-table-column label="已用条数" prop="count" width="100" align="right"></el-table-column>
+              <el-table-column label="最大流水" prop="max_seq" width="100" align="right"></el-table-column>
+              <el-table-column label="空号（可回收）" width="160">
+                <template slot-scope="scope">
+                  <span class="sub">[[ (scope.row.free_hint && scope.row.free_hint.length) ? scope.row.free_hint.join(', ') : '无' ]]</span>
+                </template>
+              </el-table-column>
+              <el-table-column label="下一个编号" prop="next_no" width="230">
+                <template slot-scope="scope"><span class="mono">[[ scope.row.next_no || '-' ]]</span></template>
+              </el-table-column>
+            </el-table>
+          </el-card>
         </el-tab-pane>
 
         <!-- Tab 2: 物料分类规则 -->
@@ -1894,7 +1961,7 @@ function pickRows(data) {
 }
 
 var CONFIG_API_MAP = {
-  'code-seq':    { url: '/Budget6417/api/phase-change/',    label: '预算编码规则', list: 'config_codeSeqList',   loading: 'config_loadingCodeSeq' },
+  'code-seq':    { url: '/Budget6417/api/code-rule/',       label: '预算编码规则', list: 'config_codeSeqList',   loading: 'config_loadingCodeSeq' },
   'mat-rule':    { url: '/Budget6417/api/mat-rule/',        label: '物料分类规则', list: 'config_matRuleList',    loading: 'config_loadingMatRule' },
   'cust-alias':  { url: '/Budget6417/api/cust-alias/',      label: '客户别名映射', list: 'config_custAliasList',  loading: 'config_loadingCustAlias' },
   'cust-bu':     { url: '/Budget6417/api/cust-bu/',         label: '客户 BU 对应', list: 'config_custBUList',     loading: 'config_loadingCustBU' },
@@ -1938,8 +2005,10 @@ new Vue({
       /* ===== Tab 1: 年度预算 (budget) ===== */
       budgetList: [],
       budgetOutList: [],
+      budgetOutWList: [],
       budget_loading: false,
       budget_loadingOut: false,
+      budget_loadingOutW: false,
       budget_submitLoading: false,
       budget_search: { keyword: '', cust: '', type: '', dept: '', category: '', machine: '' },
       budget_editDialogVisible: false,
@@ -2065,6 +2134,7 @@ new Vue({
       config_submitLoading: false,
       config_loadingCodeSeq: false,
       config_codeSeqList: [],
+      config_codeRules: [],
       codeSeqFilter: '',
       config_loadingMatRule: false,
       config_matRuleList: [],
@@ -2098,7 +2168,13 @@ new Vue({
 
   computed: {
     /* ===== config computed ===== */
-    config_filteredCodeSeq: function() { return this.config_codeSeqList.filter(function(r) { return !this.codeSeqFilter || (r.name || '').indexOf(this.codeSeqFilter) !== -1; }.bind(this)); },
+    config_filteredCodeSeq: function() {
+      var kw = (this.codeSeqFilter || '').trim().toLowerCase();
+      if (!kw) return this.config_codeSeqList;
+      return this.config_codeSeqList.filter(function(r) {
+        return ((r.prefix || '') + ' ' + (r.year || '') + ' ' + (r.dept || '')).toLowerCase().indexOf(kw) !== -1;
+      });
+    },
     config_filteredMatRule: function() { return this.config_matRuleList.filter(function(r) { return !this.matRuleFilter || (r.mt || '').indexOf(this.matRuleFilter) !== -1 || (r.mg || '').indexOf(this.matRuleFilter) !== -1; }.bind(this)); },
     config_filteredCustAlias: function() { return this.config_custAliasList.filter(function(r) { return !this.custAliasFilter || (r.budget_cust || '').indexOf(this.custAliasFilter) !== -1 || (r.actual_pca || '').indexOf(this.custAliasFilter) !== -1 || (r.std_cust || '').indexOf(this.custAliasFilter) !== -1; }.bind(this)); },
     config_filteredCustBU: function() { return this.config_custBUList.filter(function(r) { return !this.custBUFilter || (r.customer || '').indexOf(this.custBUFilter) !== -1 || (r.bu || '').indexOf(this.custBUFilter) !== -1; }.bind(this)); },
@@ -2408,10 +2484,16 @@ new Vue({
         .catch(function(err){ ElementUI.Message.error((err.response && err.response.data && err.response.data.error) || '获取预算失败'); })
         .finally(function(){ self.budget_loading = false; });
       this.budget_loadingOut = true;
-      axios.get('/Budget6417/api/budget-out/')
+      axios.get('/Budget6417/api/budget-out/', { params: { prefix: 'T' } })
         .then(function(res){ self.budgetOutList = res.data.results || res.data || []; })
         .catch(function(){})
         .finally(function(){ self.budget_loadingOut = false; });
+      /* W 开头（實際月度執行自动生成）单独一表，只读 */
+      this.budget_loadingOutW = true;
+      axios.get('/Budget6417/api/budget-out/', { params: { prefix: 'W' } })
+        .then(function(res){ self.budgetOutWList = res.data.results || res.data || []; })
+        .catch(function(){})
+        .finally(function(){ self.budget_loadingOutW = false; });
     },
     budget_resetSearch: function() {
       this.budget_search = { keyword: '', cust: '', type: '', dept: '', category: '', machine: '' };
@@ -3060,11 +3142,6 @@ new Vue({
     /* Tab 6: 配置 (config)                                           */
     /* ============================================================= */
 
-    config_previewNext: function(row) {
-      if (!row) return '-';
-      var y = new Date().getFullYear();
-      return (row.prefix || '') + (row.year_tag || y) + String((row.cur_seq || 0) + 1).padStart(row.seq_len || 4, '0');
-    },
     /* 数据就绪检查（原型「数据就绪检查」） */
     config_fetchReadiness: function() {
       var self = this;
@@ -3087,7 +3164,15 @@ new Vue({
       var vm = this;
       this[api.loading] = true;
       axios.get(api.url)
-        .then(function(res) { vm[api.list] = res.data.results || res.data || []; })
+        .then(function(res) {
+          if (tab === 'code-seq') {
+            /* 编码规则是只读展示：rules = 规则定义，rows = 实时流水统计 */
+            vm.config_codeRules = (res.data && res.data.rules) || [];
+            vm[api.list] = (res.data && res.data.rows) || [];
+          } else {
+            vm[api.list] = res.data.results || res.data || [];
+          }
+        })
         .catch(function(err) { ElementUI.Message.error((err.response && err.response.data && err.response.data.error) || '获取失败'); })
         .finally(function() { vm[api.loading] = false; });
     },
@@ -3114,7 +3199,6 @@ new Vue({
       }
       this.config_dialogVisible = true;
     },
-    config_openEditCodeSeq: function(row) { this.config_openEditCommon(row, 'code-seq', { name: '', prefix: '', year_tag: '{{YY}}', seq_len: 4, cur_seq: 1 }); },
     config_openEditMatRule: function(row) { this.config_openEditCommon(row, 'mat-rule', { priority: 1, obj: 'Material', how: '包含', val: '', mt: '', mg: '', example: '', since_year: new Date().getFullYear() }); },
     config_openEditCustAlias: function(row) { this.config_openEditCommon(row, 'cust-alias', { budget_cust: '', actual_pca: '', std_cust: '', site: '', note: '', since_year: new Date().getFullYear() }); },
     config_openEditCustBU: function(row) { this.config_openEditCommon(row, 'cust-bu', { customer: '', std_customer: '', bu: 'PCRD3', note: '', since_year: new Date().getFullYear() }); },
@@ -3146,7 +3230,6 @@ new Vue({
         .then(function() { ElementUI.Message.success('已刪除'); this.config_fetchTab(tab); if (tab === 'category') this.budget_loadDepts(); }.bind(this))
         .catch(function() {});
     },
-    config_deleteCodeSeq: function(r) { this.config_deleteCommon(r, 'code-seq'); },
     config_deleteMatRule: function(r) { this.config_deleteCommon(r, 'mat-rule'); },
     config_deleteCustAlias: function(r) { this.config_deleteCommon(r, 'cust-alias'); },
     config_deleteCustBU: function(r) { this.config_deleteCommon(r, 'cust-bu'); },

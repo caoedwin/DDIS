@@ -3,6 +3,8 @@
 Budget6417 Django Admin 注册
 """
 from django.contrib import admin
+from django.utils import timezone
+import json
 from .models import (
     Budget, BudgetOut, ActualRow, EstimateVersion, EstimateRow,
     MatRule, CustAlias, CustBU, Machine, MachinePhase,
@@ -58,6 +60,42 @@ class MatRuleAdmin(admin.ModelAdmin):
     list_filter = ('obj', 'since_year')
     ordering = ['priority']
     list_per_page = 500
+
+    def save_model(self, request, obj, form, change):
+        """规则变更留痕：只影响后续上传的明细，已落库的 MT/MG 不会被回改"""
+        old = {f.name: form.initial.get(f.name) for f in obj._meta.fields} if change else {}
+        super().save_model(request, obj, form, change)
+        if change:
+            diff = {k: {'old': v, 'new': getattr(obj, k)} for k, v in old.items()
+                    if v is not None and v != getattr(obj, k, None)}
+            if not diff:
+                return
+            changed = diff
+        else:
+            changed = {'created': {'old': None, 'new': {
+                'priority': obj.priority, 'obj': obj.obj, 'how': obj.how,
+                'val': obj.val, 'mt': obj.mt, 'mg': obj.mg,
+                'since_year': obj.since_year}}}
+        ConfigLog.objects.create(
+            config_type='MatRule',
+            target='#%s %s / %s' % (obj.id, obj.obj, obj.val),
+            changed=json.dumps(changed, ensure_ascii=False, default=str)[:4000],
+            operator=(request.user.username or 'admin')[:50],
+            since_year=obj.since_year or timezone.now().year,
+        )
+
+    def delete_model(self, request, obj):
+        snap = {'priority': obj.priority, 'obj': obj.obj, 'how': obj.how, 'val': obj.val,
+                'mt': obj.mt, 'mg': obj.mg, 'since_year': obj.since_year}
+        target = '#%s %s / %s' % (obj.id, obj.obj, obj.val)
+        since_year = obj.since_year
+        super().delete_model(request, obj)
+        ConfigLog.objects.create(
+            config_type='MatRule', target=target,
+            changed=json.dumps({'deleted': {'old': snap, 'new': None}}, ensure_ascii=False)[:4000],
+            operator=(request.user.username or 'admin')[:50],
+            since_year=since_year or timezone.now().year,
+        )
 
 
 @admin.register(CustAlias)

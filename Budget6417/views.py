@@ -143,6 +143,37 @@ class ConfigAdminWritePermission(ConfigAdminPermission):
         return super().has_permission(request, view)
 
 
+class BudgetReadAllWriteAdmin(BasePermission):
+    """预算内（N）：所有登录用户可读；新增 / 修改 / 删除 / Excel 上传仅管理员角色"""
+
+    def has_permission(self, request, view):
+        if not request.session.get('is_login', None):
+            return False
+        if request.method in ('GET', 'HEAD', 'OPTIONS'):
+            return True
+        return _can_manage_budget(request)
+
+
+class BudgetOutPermission(BasePermission):
+    """预算外（T/W/E）：读对所有登录用户开放
+
+    - 新增单条（POST create）：所有登录用户，但只生成 T 编号（预算外专案推估登记）
+    - Excel 上传 / 修改 / 删除：仅 admin 或 DQA_C38_Budget6417_admin
+    """
+
+    def has_permission(self, request, view):
+        if not request.session.get('is_login', None):
+            return False
+        if request.method in ('GET', 'HEAD', 'OPTIONS'):
+            return True
+        action = getattr(view, 'action', '')
+        if action == 'upload':
+            return _can_manage_budget(request)
+        if request.method == 'POST' and action == 'create':
+            return True
+        return _can_manage_budget(request)
+
+
 def index(request):
     if not request.session.get('is_login', None):
         return redirect('/login/')
@@ -226,6 +257,15 @@ def config_import(request):
     try:
         from .config_io import import_config
         report = import_config(upload)
+        # 规则变更留痕：只影响后续上传的明细，已落库的 MT/MG 不会被回改
+        for s in (report.get('sheets') or []):
+            name = str(s.get('sheet') or '')
+            if '物料' in name and (s.get('imported') or s.get('updated')):
+                _log_config_change(
+                    request, 'MatRule', 'Excel 批量导入：' + name,
+                    {'imported': {'old': None, 'new': s.get('imported')},
+                     'updated': {'old': None, 'new': s.get('updated')}},
+                    timezone.now().year)
         return JsonResponse({'ok': report['ok'], 'report': report}, json_dumps_params={'ensure_ascii': False})
     except Exception as e:
         logger.exception('配置导入失败')
@@ -310,6 +350,68 @@ def actual_template_download(request):
 # 配置数据就绪检查（对应原型「数据就绪检查」表）
 # GET /Budget6417/api/config/readiness/?year=2026
 # ======================================================================
+def code_rule_overview(request):
+    """预算编码规则（只读展示）
+
+    GET /Budget6417/api/code-rule/?year=2026
+
+    规则定义来自 utils 里的生成逻辑（固定），此处只返回说明文字；
+    流水使用情况实时从 Budget / BudgetOut 统计，不读 CodeSeq 表
+    （CodeSeq 只在 Excel 上传时更新，手工新增的编号不会写入，会滞后）。
+    """
+    if not request.session.get('is_login', None):
+        return JsonResponse({'error': '未登录'}, status=401)
+    if not _can_manage_budget(request):
+        return JsonResponse({'error': '仅管理员可查看配置'}, status=403)
+
+    rules = [
+        {'prefix': 'N', 'name': '预算内', 'format': 'N-{年度}-{部门代码}-{3位流水}',
+         'example': 'N-2026-KMU0BQAAA0-001', 'source': '年度预算页新增 / Excel 上传',
+         'pool': 'Budget 表，独立流水池', 'recycle': '作废时编号改为 D{id}-原编号，释放流水'},
+        {'prefix': 'T', 'name': '预算外专案推估登记', 'format': 'T-{年度}-{部门代码}-{3位流水}',
+         'example': 'T-2026-KMU0BQAAA0-001', 'source': '① 年度预算页「+ 新增预算外专案」/ Excel 上传',
+         'pool': 'BudgetOut 表，与 W / E 互不占用', 'recycle': '物理删除即释放'},
+        {'prefix': 'W', 'name': '预算外（執行頁生成）', 'format': 'W-{年度}-{部门代码}-{3位流水}',
+         'example': 'W-2026-KMU0BQAAA0-001', 'source': '④ 實際月度執行「选择预算外」自动生成',
+         'pool': 'BudgetOut 表，与 T / E 互不占用', 'recycle': '物理删除即释放'},
+        {'prefix': 'E', 'name': '推估编号（无预算专案）', 'format': 'E-{年度}-{部门代码}-{3位流水}',
+         'example': 'E-2026-KMU0BQAAA0-001', 'source': '③ 月度推估「+ 新增推估编号」',
+         'pool': 'BudgetOut 表，与 T / W 互不占用', 'recycle': '物理删除即释放'},
+    ]
+
+    seq_re = re.compile(r'-(\d+)$')
+    buckets = {}
+    for b in Budget.objects.filter(deleted=False).values('year', 'dept', 'no'):
+        m = seq_re.search(str(b['no'] or ''))
+        if m:
+            buckets.setdefault(('N', b['year'], b['dept'] or ''), []).append(int(m.group(1)))
+    for o in BudgetOut.objects.values('year', 'dept', 'no'):
+        no = str(o['no'] or '')
+        prefix = no[:1]
+        if prefix not in ('T', 'W', 'E'):
+            continue
+        m = seq_re.search(no)
+        if m:
+            buckets.setdefault((prefix, o['year'], o['dept'] or ''), []).append(int(m.group(1)))
+
+    rows = []
+    for (prefix, y, dept), seqs in buckets.items():
+        try:
+            nxt = preview_next_no(prefix, y, dept) if dept else ''
+        except Exception:
+            nxt = ''
+        rows.append({
+            'prefix': prefix, 'year': y, 'dept': dept,
+            'count': len(seqs), 'max_seq': max(seqs),
+            'free_hint': sorted(set(range(1, max(seqs) + 1)) - set(seqs))[:5],
+            'next_no': nxt,
+        })
+    rows.sort(key=lambda r: (r['prefix'], -int(r['year']), r['dept']))
+
+    return JsonResponse({'rules': rules, 'rows': rows, 'count': len(rows)},
+                        json_dumps_params={'ensure_ascii': False})
+
+
 def config_readiness(request):
     if not request.session.get('is_login', None):
         return JsonResponse({'error': '未登录'}, status=401)
@@ -505,6 +607,48 @@ def _year_context(request):
         now_year = timezone.now().year
     years = list(range(now_year - 3, now_year + 4))
     return now_year, years
+
+
+def _session_operator(request):
+    """当前操作人：优先姓名，其次账号"""
+    if request is None:
+        return 'system'
+    return (request.session.get('user_name')
+            or request.session.get('account') or 'unknown')
+
+
+def _log_config_change(request, config_type, target, changed, since_year=None):
+    """写配置变更历史（失败不影响主流程）
+
+    changed: dict，形如 {字段: {'old': .., 'new': ..}}
+    用于追溯「谁在什么时候把哪条规则改成了什么」，
+    规则变更本身只影响后续上传的数据，已落库的 MT/MG 不会被回改。
+    """
+    try:
+        ConfigLog.objects.create(
+            config_type=config_type,
+            target=str(target)[:200],
+            changed=json.dumps(changed, ensure_ascii=False, default=str)[:4000],
+            operator=_session_operator(request)[:50],
+            since_year=int(since_year or timezone.now().year),
+        )
+    except Exception:
+        logger.exception('ConfigLog 写入失败')
+
+
+def _diff_fields(obj, before):
+    """对比字段前后值，返回 {字段: {old, new}}（跳过自增/自动时间戳）"""
+    diff = {}
+    for f in obj._meta.fields:
+        if f.auto_created or f.name == 'id':
+            continue
+        if getattr(f, 'auto_now', False) or getattr(f, 'auto_now_add', False):
+            continue
+        old = before.get(f.name)
+        new = getattr(obj, f.name)
+        if old != new:
+            diff[f.name] = {'old': old, 'new': new}
+    return diff
 
 
 def _get_matrule_list():
@@ -723,10 +867,10 @@ def config_page(request):
 # ======================================================================
 
 class BudgetViewSet(viewsets.ModelViewSet):
-    """年度预算 CRUD（预算内）"""
+    """年度预算 CRUD（预算内）— 所有登录用户只读，写入仅管理员"""
     queryset = Budget.objects.filter(deleted=False).order_by('no')
     serializer_class = BudgetSerializer
-    permission_classes = [AllowAny]
+    permission_classes = [BudgetReadAllWriteAdmin]
 
     def get_queryset(self):
         """支持按 年度 / 類別 / 部门 / 客户 / Category / 关键词 过滤（下拉选预算编号、列表搜索共用）"""
@@ -886,10 +1030,22 @@ class BudgetViewSet(viewsets.ModelViewSet):
 
 
 class BudgetOutViewSet(viewsets.ModelViewSet):
-    """预算外登记 CRUD（逻辑同 Budget 但 scope=W）"""
+    """预算外 CRUD：T（专案推估登记）/ W（執行頁生成）/ E（推估编号）同表不同前缀"""
     queryset = BudgetOut.objects.all().order_by('-created_at')
     serializer_class = BudgetOutSerializer
-    permission_classes = [AllowAny]
+    permission_classes = [BudgetOutPermission]
+
+    def get_queryset(self):
+        """?prefix=T|W|E 按编号前缀分表显示，?year= 按年度过滤"""
+        qs = BudgetOut.objects.all().order_by('-created_at')
+        p = self.request.query_params
+        prefix = (p.get('prefix') or '').strip().upper()
+        if prefix in ('T', 'W', 'E'):
+            qs = qs.filter(no__startswith=prefix + '-')
+        year = (p.get('year') or '').strip()
+        if year.isdigit():
+            qs = qs.filter(year=int(year))
+        return qs
 
     def create(self, request, *args, **kwargs):
         try:
@@ -2051,6 +2207,13 @@ class MatRuleViewSet(viewsets.ModelViewSet):
             obj = serializer.save()
             obj.mg = mg_of(obj.mt) or obj.mg
             obj.save()
+            _log_config_change(request, 'MatRule',
+                               '#%s %s / %s' % (obj.id, obj.obj, obj.val),
+                               {'created': {'old': None, 'new': {
+                                   'priority': obj.priority, 'obj': obj.obj, 'how': obj.how,
+                                   'val': obj.val, 'mt': obj.mt, 'mg': obj.mg,
+                                   'since_year': obj.since_year}}},
+                               obj.since_year)
             return Response(MatRuleSerializer(obj).data, status=status.HTTP_201_CREATED)
         except Exception as e:
             logger.exception('MatRuleViewSet.create fail')
@@ -2060,14 +2223,37 @@ class MatRuleViewSet(viewsets.ModelViewSet):
         try:
             partial = kwargs.pop('partial', False)
             instance = self.get_object()
+            before = {f.name: getattr(instance, f.name) for f in instance._meta.fields}
             serializer = self.get_serializer(instance, data=request.data, partial=partial)
             serializer.is_valid(raise_exception=True)
             obj = serializer.save()
             obj.mg = mg_of(obj.mt) or obj.mg
             obj.save()
+            diff = _diff_fields(obj, before)
+            if diff:
+                _log_config_change(request, 'MatRule',
+                                   '#%s %s / %s' % (obj.id, obj.obj, obj.val),
+                                   diff, obj.since_year)
             return Response(MatRuleSerializer(obj).data)
         except Exception as e:
             logger.exception('MatRuleViewSet.update fail')
+            return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+    def destroy(self, request, *args, **kwargs):
+        """删除规则并留痕（规则变更只影响后续上传，不回调已落库的 MT/MG）"""
+        try:
+            instance = self.get_object()
+            target = '#%s %s / %s' % (instance.id, instance.obj, instance.val)
+            snap = {'priority': instance.priority, 'obj': instance.obj, 'how': instance.how,
+                    'val': instance.val, 'mt': instance.mt, 'mg': instance.mg,
+                    'since_year': instance.since_year}
+            since_year = instance.since_year
+            instance.delete()
+            _log_config_change(request, 'MatRule', target,
+                               {'deleted': {'old': snap, 'new': None}}, since_year)
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        except Exception as e:
+            logger.exception('MatRuleViewSet.destroy fail')
             return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
 
