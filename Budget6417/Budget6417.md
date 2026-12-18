@@ -44,12 +44,12 @@ Budget6417/
 
 | # | 页面 / Tab | 路由 | 主要数据来源 | 写操作 |
 |---|---|---|---|---|
-| ① | 年度预算（预算内 + 预算外） | `/Budget6417/` tab=budget | `Budget`、`BudgetOut`、`CategoryOption`、`PersonalInfo.Departments`、`app01.UserInfo`、`Machine` | 新增/编辑/删除、Excel 上传 |
+| ① | 年度预算（预算内 N + 预算外专案推估登记 T） | `/Budget6417/` tab=budget | `Budget`、`BudgetOut`、`CategoryOption`、`PersonalInfo.Departments`、`app01.UserInfo`、`Machine` | 新增/编辑/删除、Excel 上传 |
 | ② | 月度明细 | tab=actual | `ActualRow` | Excel 上传、清空当年数据（admin） |
-| ③ | 實際月度執行 | tab=exec | `ActualRow`（聚合）、`Budget`/`BudgetOut`（校验与负责人） | 挂接 `對應預算編號` |
-| ④ | 月度推估 | tab=estimate | `Budget`/`BudgetOut`、`EstimateVersion`、`EstimateRow` | 即时保存推估数量 / 取消标记 |
+| ③ | 月度推估 | tab=estimate | `Budget`/`BudgetOut`（N + T/W/E）、`EstimateVersion`、`EstimateRow` | 添加/删除推估组、新增推估编号 E |
+| ④ | 實際月度執行 | tab=exec | `ActualRow`（聚合）、`Budget`/`BudgetOut`（校验与负责人） | 挂接 `對應預算編號`、一键生成预算外 W 编号 |
 | ⑤ | 执行比对表 | tab=compare | `Budget`、`BudgetOut`、`ActualRow`、`EstimateRow`、`Machine`、`MatRule`、`CompareNote` | 保存差异原因等人工列 |
-| ⑥ | 费用比较 | tab=cost（PCRD3 / APRD2 两个子 tab） | `Budget`/`BudgetOut`、`ActualRow`、`EstimateRow`、`CustBU` | 只读 |
+| ⑥ | 费用比较 | tab=cost（PCRD3 / APRD2 / APDQA 子 tab，**APDQA = PCRD3 + APRD2 加总**） | `Budget`/`BudgetOut`、`ActualRow`、`EstimateRow`、`CustBU` | 只读 |
 | ⚙ | 配置 | tab=config（**仅管理员角色可见**） | `CodeSeq`、`MatRule`、`CustAlias`、`CustBU`、`Machine`、`MachinePhase`、`CategoryOption`、`Departments`、`ConfigLog` | CRUD + Excel 导入 + 提交机种同步 |
 
 ### 2.1 页面运行逻辑要点
@@ -70,17 +70,22 @@ Budget6417/
 - 「清空当年数据」仅 `admin` 角色可用，按 `year` 删除。
 
 **③ 月度推估**
-- **一行 = 預算編號 + 有預算數量的月份**（同一编号在 4/6/8 月有数就拆 3 行）；全年 12 个月数量都为 0 的编号不出行。
-- 版本：按月自动补齐（当年 1 月 ~ 当前月），版本覆盖范围 = 该月 ~ 12 月；初值取预算对应月份数量；历史版本只读。
-- 单元格 = `版本 + 预算编号 + 预算月份`，唯一；编辑即落库（`save-cell`），并记录**行级推估人 / 填写时间**（`EstimateRow.owner/updated_at`），版本级推估人同步为最后填写人。
-- 权限：`admin` / `DQA_C38_Budget6417_admin`，或该专案负责人（未维护负责人时仅管理员）。
+- **一行 = 一个编号**（预算内 `N` ＋ 预算外 `T`/`W` ＋ 推估编号 `E`），展开行显示该编号的**推估组**（月份 / 数量 / 是否取消 / 推估人 / 推估日期）。
+- **只显示最新一次推估**（`version` 最大的版本）；历史版本仅保存在库中、页面不展示。
+- 「添加」= 一组推估：**月份 + 数量 + 專案是否取消**，编辑时按需多次添加（如 11 月 10 台、12 月 10 台 = 两组）；推估人 / 推估日期**自动取登录账号与保存时间**，无需手填。
+- 同一编号同一月份重复添加 = 覆盖该组；删除按 `EstimateRow.id`。
+- 「+ 新增推估编号」生成 `E` 编号，给「既无预算、但预计会发生」的专案用（仅管理员）。
+- 权限：`admin` / `DQA_C38_Budget6417_admin`，或该编号（同 ProjectCode）的负责人。
+- **筛选**：年度（服务端）＋ 月份 / ProjectCode / 預算部門代碼 / CUST / Category（本地组合筛选，实时生效）；月份筛选命中条件 = 该月有预算数量**或**该月有推估组。控件均为**可输入下拉**，选项取自当年已用数据的去重值（`GET /api/filter-options/`）。
 
 **④ 實際月度執行**
 - 聚合口径：`year + month + cat + order(ProjectCode) + cost_ctr + mg + mt + pca(PCA)`，输出 数量合计 / 金额合计 / 明细行数 / 更新时间。
 - 这是**全系统唯一的人工挂接动作**：下拉选预算编号 → `update` 该分组下**全部明细行**的 `budget_no / owner_assign / assign_at`。
+- **下拉里找不到对应编号时**，点「选择预算外（自动生成 W 编号）」：系统按「年份 + 實際部門代碼」生成 `W-{年}-{部门}-{流水}`，写入 `BudgetOut`（12 月数量留空、单价取该组实际加权单价、Category / ProjectName / 负责人按 ProjectCode 反查），并立即挂接该分组明细。
 - 已挂接判定：该分组所有明细的 `budget_no` **唯一**才算已挂接；出现多个编号时显示为空（冲突），更新人取组内 `owner_assign`，更新时间取 `Max(assign_at)`。
 - 权限：`admin` / `DQA_C38_Budget6417_admin`，或该专案（按预算编号、回退 ProjectCode）的预算负责人。
 - 默认显示当年全部月份，并在标题下展示各月行数。
+- **筛选**：ProjectCode / CUST / 部門代碼 为三个独立**可输入下拉**，可单独或任意组合（对应 `pcode` / `cust` / `dept` 参数，均为模糊匹配）；选项取自当年明细的去重值（`GET /api/filter-options/`）。
 - 页面另有可展开的「聚合字段与月度明细 22 列表头对应关系」说明（见 2.2）。
 
 #### 2.2 聚合维度与月度明细 22 列的对应关系
@@ -111,6 +116,8 @@ Budget6417/
 **⑤ 执行比对表**（详见第 5 节口径）
 - 不落库，实时聚合；两类行：预算行（编号+月份）、未挂接行（月份+类别+部门+MG+MT+CUST+ProjectCode）。
 - 人工列（差异原因 / 原因说明 / 改进措施 / 取消标记 / 更新人）存 `CompareNote`，用 `row_key` 定位。
+- **預算負責人列显示「英文名（账号）」**（后端 `owners_display`，按 `app01.UserInfo.username` 映射；英文名与账号相同时只显示账号）。
+- **筛选**：年度 / 月份 / 預算編號 / ProjectCode / CUST / 類別 / 机种 / 對比_匯總說明 / 只看有差异，均可组合（`year`、`month`、`budget_no`、`pcode`、`cust`、`type`、`machine`、`summary_desc`、`only_diff`）；其中預算編號 / ProjectCode / CUST / 類別为**可输入下拉**，选项取自当年已用数据去重值（`GET /api/filter-options/`）。
 - 本地分页（默认 100 行/页），后端只投递必要字段。
 
 **⑥ 费用比较**
@@ -119,7 +126,8 @@ Budget6417/
   - 上表 = BU 月度 4 项指标：`預算(A)` / `實際(B)` / `推估(C)` / `差異(D=B+C−A)`，12 个月一列；
   - 下表 = 按「客戶 + 部門代碼」展开的 12 个月明细（客戶合計行 + 各部門代碼行），可切换口径 `預算` / `實際/推估` / `差異`；
   - **推估只填「该月尚无实际发生」的月份**，已发生实际月份的推估置 0；
-  - **当月列名在两张表中都高亮**（主色文字 + 半透明蓝底 + 下划线）。
+  - **当月列名在两张表中都高亮**（主色文字 + 半透明蓝底 + 下划线）；
+  - **APDQA tab = PCRD3 + APRD2 的加总**（不单独维护 APDQA 客户；`CustBU.bu` 即便配了 APDQA 也不参与加总）。
 - 接口：`GET /api/cost/?year=`（明细）、`GET /api/cost/?year=&bu=`（按客户汇总）、`GET /api/cost/bu-monthly/?year=&bu=`（BU 月度，对应費用比較1）。
 
 **⚙ 配置**（8 个子 tab，**仅 `admin` / `DQA_C38_Budget6417_admin` 可打开**）
@@ -176,11 +184,20 @@ erDiagram
 
 ### 4.1 预算编码规则
 
-格式：`<N|W>-<年度>-<部门代码>-<3 位流水>`，例：`N-2026-KMU0BQAAA0-001`、`W-2026-DXKBAQAAB0-002`。
+格式：`<N|T|W|E>-<年度>-<部门代码>-<3 位流水>`，例：`N-2026-KMU0BQAAA0-001`、`T-2026-DXKBAQAAB0-002`。
 
-1. 按「年度 + 部门」独立取号，**预算内 N 与预算外 W 各自独立流水池**（互不占用）。
+**四类编号，各自独立流水池**（同一年度同一部门内互不占用，取号都从 001 开始）：
+
+| 前缀 | 含义 | 存储 | 生成方式 |
+|---|---|---|---|
+| `N` | 预算内（年度预算） | `Budget` | 年度预算页新增 / Excel 上传 |
+| `T` | 预算外专案推估登记 | `BudgetOut` | 「② 预算外专案推估登记」新增 / Excel 上传 |
+| `W` | 预算外（執行頁生成） | `BudgetOut` | 「④ 實際月度執行」点「选择预算外」自动生成 |
+| `E` | 推估编号（无预算专案） | `BudgetOut` | 「③ 月度推估」点「+ 新增推估编号」 |
+
+1. 按「年度 + 部门」独立取号，**N / T / W / E 四类各自独立流水池**（`used_seqs` 按编号前缀过滤，互不占用）。
 2. 优先复用被删除释放的**最小空号**，不足时 `MAX+1` 递补 → 流水号始终连续，不留空洞。
-3. 删除即释放编号：逻辑删除时把原编号归档为 `D{id}-{原编号}`，腾出唯一约束（只改这一个字段，不重排其它记录）。
+3. 删除即释放编号（仅 `N`）：逻辑删除时把原编号归档为 `D{id}-{原编号}`，腾出唯一约束（只改这一个字段，不重排其它记录）。
 4. **作废时下游引用同步改号**（`_sync_budget_refs`）：`EstimateRow` / `ActualRow` 的 `budget_no` 一并改成 `D` 号，`CompareNote` 同时重算 `row_key`。因此
    - 下游永远指向一条**真实存在的预算**（无孤儿）；
    - 新预算复用同一流水时编号字符串是 `N-2026-…-001` 而旧引用是 `D{id}-N-2026-…-001`，**不会串数据**；
@@ -189,7 +206,7 @@ erDiagram
 6. `freed_seqs` 另有安全网：归档编号若其原编号仍出现在 `ActualRow / EstimateRow` 中（历史脏数据），该流水**不回收**。
 7. 只在保存成功那一刻占号；`preview-no` 仅预览。
 8. 编号在 `update` 中被锁定（`obj.no = instance.no`），编辑预算不会改号；唯一会改号的动作是「作废」。
-9. **「已匹配 / 已挂接」只认有效预算编号**：指向 D 号（或已不存在编号）的明细在 ② 月度明细、④ 實際月度執行 的统计与 `match_status` 筛选中都算**未匹配**，需负责人重新挂接；④ 页行内仍显示 D 号并标「已作廢」标签，项目名称 / Category / 负责人从作废预算回退补齐，原负责人（`owners`）保留重挂权限。
+9. **「已匹配 / 已挂接」只认有效预算编号**：有效编号 = `Budget` 未作废的 `N` ＋ `BudgetOut` 全部 `T`/`W`/`E`（`_budget_map`）。指向 D 号（或已不存在编号）的明细在 ② 月度明细、④ 實際月度執行 的统计与 `match_status` 筛选中都算**未匹配**，需负责人重新挂接；④ 页行内仍显示 D 号并标「已作廢」标签，项目名称 / Category / 负责人从作废预算回退补齐，原负责人（`owners`）保留重挂权限。
 
 ### 4.2 派生字段：MG（Material_Group）
 

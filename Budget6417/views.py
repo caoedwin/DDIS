@@ -105,6 +105,26 @@ def _parse_owner_accounts(raw):
     return set()
 
 
+def _budget_map(year=None):
+    """有效编号 → 预算行（预算内 N + 预算外 T/W/E 全含）
+
+    T / W / E 存在 BudgetOut 表，只查 Budget 会把它们误判为「已作废」。
+    BudgetOut 与 Budget 的 owner / owners / mg / mt / cust / cg / pcode / pname / price 字段同名，可混用。
+    """
+    bq = Budget.objects.filter(deleted=False)
+    oq = BudgetOut.objects.all()
+    if year:
+        bq, oq = bq.filter(year=year), oq.filter(year=year)
+    m = {b.no: b for b in bq}
+    m.update({o.no: o for o in oq})
+    return m
+
+
+def _valid_budget_nos(year=None):
+    """有效编号集合（前端「已匹配 / 未匹配」判定用）"""
+    return set(_budget_map(year).keys())
+
+
 class ConfigAdminPermission(BasePermission):
     """配置相关接口：仅 admin / DQA_C38_Budget6417_admin 角色可访问"""
 
@@ -137,6 +157,59 @@ def index(request):
 # POST /Budget6417/api/config/import/   （multipart/form-data, field=file）
 # ======================================================================
 @csrf_exempt
+def filter_options(request):
+    """筛选下拉选项：取自当年已有数据的去重值（只用于筛选，不新增数据）
+
+    GET /Budget6417/api/filter-options/?year=2026
+    """
+    if not request.session.get('is_login', None):
+        return JsonResponse({'error': '未登录'}, status=401)
+    try:
+        year = int(request.GET.get('year') or timezone.now().year)
+    except (TypeError, ValueError):
+        year = timezone.now().year
+
+    def _uniq(values, limit=1000):
+        s = set(str(v).strip() for v in values if v and str(v).strip())
+        return sorted(s)[:limit]
+
+    budget_rows = list(Budget.objects.filter(year=year, deleted=False)
+                       .values('no', 'pcode', 'dept', 'cust', 'cg', 'cat'))
+    budget_rows += list(BudgetOut.objects.filter(year=year)
+                        .values('no', 'pcode', 'dept', 'cust', 'cg', 'cat'))
+    acts = list(ActualRow.objects.filter(year=year)
+                .values('order', 'cost_ctr', 'pca'))
+
+    est_pcode = [r['pcode'] for r in budget_rows]
+    est_dept = [r['dept'] for r in budget_rows]
+    est_cust = [r['cust'] for r in budget_rows]
+    est_cg = [r['cg'] for r in budget_rows]
+    act_pcode = [a['order'] for a in acts]
+    act_cust = [a['pca'] for a in acts]
+
+    return JsonResponse({
+        'year': year,
+        # 月度推估：编号字段来自预算内 + 预算外
+        'estimate': {
+            'pcode': _uniq(est_pcode), 'dept': _uniq(est_dept),
+            'cust': _uniq(est_cust), 'category': _uniq(est_cg),
+        },
+        # 實際月度執行：明细侧字段
+        'exec': {
+            'pcode': _uniq(act_pcode),
+            'dept': _uniq(a['cost_ctr'] for a in acts),
+            'cust': _uniq(act_cust),
+        },
+        # 执行比对表：编号取预算侧；项目 / 客户并入未挂接明细，避免漏选
+        'compare': {
+            'budget_no': _uniq(r['no'] for r in budget_rows),
+            'pcode': _uniq(est_pcode + act_pcode),
+            'cust': _uniq(est_cust + act_cust),
+            'type': _uniq(r['cat'] for r in budget_rows) or ['領用', '退還'],
+        },
+    }, json_dumps_params={'ensure_ascii': False})
+
+
 def config_import(request):
     if not request.session.get('is_login', None):
         return JsonResponse({'ok': False, 'error': '未登录'}, status=401)
@@ -825,7 +898,7 @@ class BudgetOutViewSet(viewsets.ModelViewSet):
             obj = serializer.save()
             year = request.data.get('year') or obj.year
             dept = request.data.get('dept') or obj.dept
-            obj.no = generate_budget_no('W', year, dept)
+            obj.no = generate_budget_no('T', year, dept)
             obj.mg = mg_of(obj.mt) or obj.mg
             obj.save()
             headers = self.get_success_headers(serializer.data)
@@ -894,9 +967,9 @@ class BudgetOutViewSet(viewsets.ModelViewSet):
                 groups.setdefault(o.dept, []).append(o)
 
             for dept, items in groups.items():
-                seqs = alloc_seqs('W', year, dept, len(items))
+                seqs = alloc_seqs('T', year, dept, len(items))
                 for o, s in zip(items, seqs):
-                    o.no = 'W-{}-{}-{:03d}'.format(year, dept, s)
+                    o.no = 'T-{}-{}-{:03d}'.format(year, dept, s)
                     o.mg = mg_of(o.mt) or o.mg
 
             created = BudgetOut.objects.bulk_create(out_list, batch_size=500)
@@ -905,12 +978,62 @@ class BudgetOutViewSet(viewsets.ModelViewSet):
             for dept in groups:
                 CodeSeq.objects.update_or_create(
                     year=year, dept=dept,
-                    defaults={'used': max(used_seqs('W', year, dept) or {0})})
+                    defaults={'used': max(used_seqs('T', year, dept) or {0})})
 
             return Response({'ok': True, 'created': len(created)})
         except Exception as e:
             logger.exception('BudgetOutViewSet.upload fail')
             return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+    @action(detail=False, methods=['post'], url_path='create-estimate-no')
+    def create_estimate_no(self, request):
+        """月度推估：新增「推估编号」（E）—— 既无预算、但预计会发生的专案
+
+        POST /api/budget-out/create-estimate-no/
+          year / dept / pcode / cust / mt / price / pname / cg / cat / qtys[12]
+        编号 = E-{年度}-{部门}-{流水}，与 T / W 各自独立取号。
+        """
+        try:
+            data = request.data or {}
+            year = int(data.get('year') or timezone.now().year)
+            dept = (data.get('dept') or '').strip()
+            if not dept:
+                return Response({'error': '缺少预算部门代码'}, status=status.HTTP_400_BAD_REQUEST)
+            if not _can_manage_budget(request):
+                return Response({'error': '仅管理员可新增推估编号'}, status=status.HTTP_403_FORBIDDEN)
+
+            my_account = (request.session.get('account') or '').strip()
+            my_name = request.session.get('user_name') or my_account or ''
+            mt = (data.get('mt') or '').strip()
+            qtys = data.get('qtys') or {}
+
+            def _month_qty(i):
+                """兼容 {1:..12:..} 对象与 [0..11] 数组两种传法"""
+                if isinstance(qtys, dict):
+                    return _safe_num(qtys.get(str(i)) or qtys.get(i))
+                if isinstance(qtys, (list, tuple)) and 0 <= i - 1 < len(qtys):
+                    return _safe_num(qtys[i - 1])
+                return 0
+
+            vals = {}
+            for i, f in enumerate(MONTH_QTY_FIELDS, start=1):
+                vals[f] = _month_qty(i)
+
+            obj = BudgetOut.objects.create(
+                no=generate_budget_no('E', year, dept), year=year,
+                cat=(data.get('cat') or '領用').strip(), dept=dept,
+                owner=my_name, owners=json.dumps([my_account] if my_account else []),
+                mg=mg_of(mt) or (data.get('mg') or ''), mt=mt,
+                cust=(data.get('cust') or '').strip(), cg=(data.get('cg') or '').strip(),
+                pcode=(data.get('pcode') or '').strip(), pname=(data.get('pname') or '').strip(),
+                price=Decimal(str(_safe_num(data.get('price')))),
+                note='月度推估新增（无预算专案）', **vals)
+            return Response({'ok': True, 'id': obj.id, 'no': obj.no,
+                             'budget_no': obj.no})
+        except Exception as e:
+            logger.exception('BudgetOutViewSet.create_estimate_no fail')
+            return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
 
 class ActualRowViewSet(viewsets.ModelViewSet):
@@ -960,8 +1083,8 @@ class ActualRowViewSet(viewsets.ModelViewSet):
 
         status = (request.query_params.get('match_status') or '').strip()
         if status in ('matched', 'unmatched'):
-            # 只认有效预算编号：指向已作废 D 号的明细算「未匹配」
-            valid_nos = set(Budget.objects.filter(deleted=False).values_list('no', flat=True))
+            # 只认有效预算编号（预算内 N + 预算外 T/W/E）：指向已作废 D 号的明细算「未匹配」
+            valid_nos = _valid_budget_nos()
             if status == 'matched':
                 qs = qs.filter(budget_no__in=valid_nos)
             else:
@@ -1136,13 +1259,22 @@ class ActualRowViewSet(viewsets.ModelViewSet):
             qs = qs.filter(cat=cat)
         status = (request.query_params.get('match_status') or '').strip()
         if status in ('matched', 'unmatched'):
-            # 只认有效预算编号：指向已作废 D 号的明细算「未挂接」
-            valid_nos = set(Budget.objects.filter(year=year, deleted=False)
-                            .values_list('no', flat=True))
+            # 只认有效预算编号（预算内 N + 预算外 T/W/E）：指向已作废 D 号的明细算「未挂接」
+            valid_nos = _valid_budget_nos(year)
             if status == 'matched':
                 qs = qs.filter(budget_no__in=valid_nos)
             else:
                 qs = qs.exclude(budget_no__in=valid_nos)
+        # ProjectCode / CUST / 部门可分别筛选，也可任意组合
+        pcode = (request.query_params.get('pcode') or '').strip()
+        if pcode:
+            qs = qs.filter(order__icontains=pcode)
+        cust = (request.query_params.get('cust') or '').strip()
+        if cust:
+            qs = qs.filter(pca__icontains=cust)
+        dept = (request.query_params.get('dept') or '').strip()
+        if dept:
+            qs = qs.filter(cost_ctr__icontains=dept)
         kw = (request.query_params.get('keyword') or '').strip()
         if kw:
             qs = qs.filter(Q(order__icontains=kw) | Q(pca__icontains=kw) |
@@ -1172,7 +1304,7 @@ class ActualRowViewSet(viewsets.ModelViewSet):
             if r['owner_assign']:
                 assign_owner[key] = r['owner_assign']
 
-        budgets = {b.no: b for b in Budget.objects.filter(year=year, deleted=False)}
+        budgets = _budget_map(year)      # 预算内 N + 预算外 T/W/E，否则 T/W/E 会被误判为已作废
         # 已作废预算（D 号）仍被明细引用：保留其名称 / Category / 负责人，
         # 让行内可追溯，且原负责人仍能重新挂接到有效预算
         stale_map = {b.no: b for b in Budget.objects.filter(year=year, deleted=True)}
@@ -1277,7 +1409,7 @@ class ActualRowViewSet(viewsets.ModelViewSet):
                 return Response({'error': '缺少月份'}, status=status.HTTP_400_BAD_REQUEST)
 
             budget_no = (data.get('budget_no') or '').strip()
-            if budget_no and not Budget.objects.filter(no=budget_no, deleted=False).exists():
+            if budget_no and budget_no not in _valid_budget_nos(year):
                 return Response({'error': '预算编号不存在：' + budget_no}, status=status.HTTP_400_BAD_REQUEST)
 
             cond = {
@@ -1298,9 +1430,10 @@ class ActualRowViewSet(viewsets.ModelViewSet):
                 my_account = (request.session.get('account') or '').strip()
                 allowed = set()
                 bno_now = qs.exclude(budget_no='').values_list('budget_no', flat=True).first()
-                bq = Budget.objects.filter(year=year, deleted=False)
-                bq = bq.filter(no=bno_now) if bno_now else bq.filter(pcode=cond['order'])
-                for b in bq:
+                bmap = _budget_map(year)
+                cands = [bmap[bno_now]] if (bno_now and bno_now in bmap) else \
+                        [b for b in bmap.values() if (b.pcode or '') == cond['order']]
+                for b in cands:
                     allowed |= _parse_owner_accounts(b.owners)
                 if not allowed:
                     return Response({'error': '该专案的预算未维护负责人，仅管理员可挂接'},
@@ -1317,6 +1450,93 @@ class ActualRowViewSet(viewsets.ModelViewSet):
             return Response({'ok': True, 'updated': updated, 'budget_no': budget_no})
         except Exception as e:
             logger.exception('ActualRowViewSet.exec_assign fail')
+            return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+
+    @action(detail=False, methods=['post'], url_path='exec-create-out')
+    def exec_create_out(self, request):
+        """實際月度執行：没有对应预算编号时，一键生成预算外编号（W）并挂接
+
+        POST /api/actual/exec-create-out/
+          year / month / cat / pcode / dept / mg / mt / cust
+
+        编号 = W-{年度}-{部门}-{流水}，与「预算外专案推估登记」（T）各自独立取号；
+        记录创建在 BudgetOut 表，12 个月数量留空（后续可在登记页补录），
+        单价取该聚合组的实际加权单价，Category / ProjectName / 负责人按 ProjectCode 从当年预算反查。
+        """
+        try:
+            data = request.data or {}
+            year = int(data.get('year') or timezone.now().year)
+            month = int(data.get('month') or 0)
+            dept = (data.get('dept') or '').strip()
+            if not month:
+                return Response({'error': '缺少月份'}, status=status.HTTP_400_BAD_REQUEST)
+            if not dept:
+                return Response({'error': '缺少實際部門代碼，无法生成编号'}, status=status.HTTP_400_BAD_REQUEST)
+
+            cond = {
+                'year': year, 'month': month,
+                'cat': (data.get('cat') or '').strip(),
+                'order': (data.get('pcode') or '').strip(),
+                'cost_ctr': dept,
+                'mg': (data.get('mg') or '').strip(),
+                'mt': (data.get('mt') or '').strip(),
+                'pca': (data.get('cust') or '').strip(),
+            }
+            qs = ActualRow.objects.filter(**cond)
+            if not qs.exists():
+                return Response({'error': '找不到对应的月度明细行'}, status=status.HTTP_404_NOT_FOUND)
+
+            # 权限与挂接一致：管理员角色，或该专案负责人
+            my_account = (request.session.get('account') or '').strip()
+            my_name = request.session.get('user_name') or my_account or ''
+            if not _can_manage_budget(request):
+                allowed = set()
+                for b in Budget.objects.filter(year=year, pcode=cond['order'], deleted=False):
+                    allowed |= _parse_owner_accounts(b.owners)
+                for b in BudgetOut.objects.filter(year=year, pcode=cond['order']):
+                    allowed |= _parse_owner_accounts(b.owners)
+                if not allowed:
+                    return Response({'error': '该专案的预算未维护负责人，仅管理员可新增预算外'},
+                                    status=status.HTTP_403_FORBIDDEN)
+                if my_account not in allowed:
+                    return Response({'error': '仅专案负责人或管理员可新增预算外'},
+                                    status=status.HTTP_403_FORBIDDEN)
+
+            # 已有有效编号时不再重复生成
+            now_no = (qs.exclude(budget_no='').values_list('budget_no', flat=True).first() or '').strip()
+            if now_no and (Budget.objects.filter(no=now_no, deleted=False).exists()
+                           or BudgetOut.objects.filter(no=now_no).exists()):
+                return Response({'error': '该分组已挂接有效预算编号：' + now_no},
+                                status=status.HTTP_400_BAD_REQUEST)
+
+            amt = qs.aggregate(q=Sum('qty'), a=Sum('amount_cny'))
+            qty = float(amt['q'] or 0)
+            amount = float(amt['a'] or 0)
+            price = round(amount / qty, 4) if qty else 0
+
+            pname, cg = '', ''
+            ref = Budget.objects.filter(year=year, pcode=cond['order'], deleted=False).first()
+            if ref is None:
+                ref = BudgetOut.objects.filter(year=year, pcode=cond['order']).first()
+            if ref is not None:
+                pname, cg = ref.pname or '', ref.cg or ''
+
+            no = generate_budget_no('W', year, dept)
+            BudgetOut.objects.create(
+                no=no, year=year,
+                cat=cond['cat'] or '領用', dept=dept,
+                owner=my_name, owners=json.dumps([my_account] if my_account else []),
+                mg=cond['mg'] or mg_of(cond['mt']) or '', mt=cond['mt'] or '',
+                cust=cond['pca'] or '', cg=cg, pcode=cond['order'] or '',
+                pname=pname, price=price,
+                note='實際月度執行自动生成（明细无对应预算编号）',
+            )
+
+            updated = qs.update(budget_no=no, owner_assign=my_name, assign_at=timezone.now())
+            return Response({'ok': True, 'budget_no': no, 'updated': updated, 'price': price})
+        except Exception as e:
+            logger.exception('ActualRowViewSet.exec_create_out fail')
             return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
 
@@ -1623,6 +1843,181 @@ class EstimateVersionViewSet(viewsets.ModelViewSet):
             return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
 
+    # ------------------------------------------------------------------
+    # 推估看板：编号 × 推估组（只展示最新一次推估，历史版本只保存不显示）
+    # ------------------------------------------------------------------
+    def _latest_version(self, year, owner=''):
+        """当年最新推估版本（version 最大），不存在则创建"""
+        ver = EstimateVersion.objects.filter(year=year).order_by('-version').first()
+        if ver is None:
+            ver = EstimateVersion.objects.create(year=year, version=1,
+                                                 month=timezone.now().month,
+                                                 owner=owner or 'system')
+        return ver
+
+    def _row_can_edit(self, request, year, budget_no):
+        """推估权限：管理员角色 或 该编号（同 ProjectCode）的负责人"""
+        if _can_manage_budget(request):
+            return True
+        my_account = (request.session.get('account') or '').strip()
+        if not my_account:
+            return False
+        allowed = set()
+        b = Budget.objects.filter(year=year, no=budget_no, deleted=False).first()
+        if b is None:
+            b = BudgetOut.objects.filter(year=year, no=budget_no).first()
+        if b is None:
+            return False
+        allowed |= _parse_owner_accounts(b.owners)
+        if b.pcode:
+            for bb in Budget.objects.filter(year=year, pcode=b.pcode, deleted=False):
+                allowed |= _parse_owner_accounts(bb.owners)
+            for bb in BudgetOut.objects.filter(year=year, pcode=b.pcode):
+                allowed |= _parse_owner_accounts(bb.owners)
+        return my_account in allowed
+
+    @action(detail=False, methods=['get'], url_path='board')
+    def board(self, request):
+        """月度推估看板
+
+        GET /api/estimate-version/board/?year=2026
+
+        一行 = 一个编号（预算内 N + 预算外 T/W + 推估编号 E），
+        每行带 12 个月预算数量 + 最新版本的推估组（月份 / 数量 / 是否取消 / 推估人 / 日期）。
+        """
+        try:
+            year = int(request.query_params.get('year') or timezone.now().year)
+            ver = EstimateVersion.objects.filter(year=year).order_by('-version').first()
+
+            my_account = (request.session.get('account') or '').strip()
+            is_manager = _can_manage_budget(request)
+
+            budget_rows = list(Budget.objects.filter(year=year, deleted=False).order_by('no'))
+            budget_rows += list(BudgetOut.objects.filter(year=year).order_by('no'))
+
+            est_by_no = {}
+            if ver is not None:
+                for e in EstimateRow.objects.filter(version=ver).order_by('month'):
+                    est_by_no.setdefault(e.budget_no, []).append({
+                        'id': e.id, 'month': e.month, 'qty': float(e.est_qty or 0),
+                        'cancelled': e.cancelled == 'Y',
+                        'owner': e.owner or '',
+                        'date': e.updated_at.strftime('%Y-%m-%d %H:%M') if e.updated_at else '',
+                    })
+
+            owners_by_pcode = {}
+            for b in budget_rows:
+                accs = _parse_owner_accounts(b.owners)
+                if accs and b.pcode:
+                    owners_by_pcode.setdefault(b.pcode, set()).update(accs)
+
+            KIND = {'T': '預算外專案推估登記', 'W': '預算外（執行頁生成）',
+                    'E': '推估編號', 'N': '預算內'}
+            rows = []
+            for b in budget_rows:
+                is_out = isinstance(b, BudgetOut)
+                prefix = str(b.no or '')[:1] or 'N'
+                price = float(b.price or 0)
+                months, total_qty = [], 0.0
+                for i, f in enumerate(MONTH_QTY_FIELDS, start=1):
+                    q = float(getattr(b, f) or 0)
+                    if q:
+                        months.append({'month': i, 'qty': q, 'amount': round(q * price, 2)})
+                        total_qty += q
+                allowed = _parse_owner_accounts(b.owners) | owners_by_pcode.get(b.pcode or '', set())
+                ests = est_by_no.get(b.no, [])
+                rows.append({
+                    'budget_no': b.no, 'year': b.year,
+                    'scope': prefix if is_out else 'N',
+                    'kind': KIND.get(prefix, '預算內'),
+                    'type': b.cat or '',
+                    'dept_code': b.dept or '', 'owner': b.owner or '',
+                    'owners': b.owners or '[]',
+                    'material_group': b.mg or '', 'material_type': b.mt or '',
+                    'cust': b.cust or '', 'category': b.cg or '',
+                    'project_code': b.pcode or '', 'project_name': b.pname or '',
+                    'unit_price': price,
+                    'budget_months': months,
+                    'budget_qty': round(total_qty, 4),
+                    'budget_amount': round(total_qty * price, 2),
+                    'estimates': ests,
+                    'estimate_qty': round(sum(x['qty'] for x in ests), 4),
+                    'can_edit': bool(is_manager or (my_account and my_account in allowed)),
+                })
+
+            return Response({
+                'ok': True, 'year': year,
+                'version': ({'version_no': ver.version, 'month': ver.month,
+                             'owner': ver.owner,
+                             'created_at': ver.created_at.strftime('%Y-%m-%d %H:%M')}
+                            if ver is not None else None),
+                'rows': rows, 'count': len(rows),
+            })
+        except Exception as e:
+            logger.exception('estimate board fail')
+            return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=False, methods=['post'], url_path='add-row')
+    def add_row(self, request):
+        """为某编号追加一组推估（月份 + 数量 + 是否取消），推估人 / 日期自动带入
+
+        POST /api/estimate-version/add-row/
+          year / budget_no / month / qty / cancelled
+        同一编号同一月份重复添加 = 覆盖该组数量。
+        """
+        try:
+            data = request.data or {}
+            year = int(data.get('year') or timezone.now().year)
+            budget_no = (data.get('budget_no') or '').strip()
+            month = int(data.get('month') or 0)
+            if not budget_no:
+                return Response({'error': '缺少预算编号'}, status=status.HTTP_400_BAD_REQUEST)
+            if not (1 <= month <= 12):
+                return Response({'error': '月份须在 1-12 之间'}, status=status.HTTP_400_BAD_REQUEST)
+            if not self._row_can_edit(request, year, budget_no):
+                return Response({'error': '仅专案负责人或管理员可填写推估'},
+                                status=status.HTTP_403_FORBIDDEN)
+
+            my_name = (request.session.get('user_name')
+                       or request.session.get('account') or '')
+            ver = self._latest_version(year, my_name)
+            obj, created = EstimateRow.objects.update_or_create(
+                version=ver, budget_no=budget_no, month=month,
+                defaults={'est_qty': _safe_num(data.get('qty')),
+                          'cancelled': 'Y' if data.get('cancelled') else 'N',
+                          'owner': my_name, 'updated_at': timezone.now()})
+            if my_name:
+                ver.owner = my_name
+                ver.save(update_fields=['owner'])
+            return Response({'ok': True, 'id': obj.id, 'created': created,
+                             'version_no': ver.version, 'month': month,
+                             'qty': float(obj.est_qty or 0),
+                             'cancelled': obj.cancelled == 'Y',
+                             'owner': obj.owner or '',
+                             'date': obj.updated_at.strftime('%Y-%m-%d %H:%M') if obj.updated_at else ''})
+        except Exception as e:
+            logger.exception('estimate add_row fail')
+            return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=False, methods=['post'], url_path='delete-row')
+    def delete_row(self, request):
+        """删除一组推估（按 EstimateRow.id）"""
+        try:
+            data = request.data or {}
+            rid = int(data.get('id') or 0)
+            obj = EstimateRow.objects.filter(id=rid).select_related('version').first()
+            if obj is None:
+                return Response({'error': '推估记录不存在'}, status=status.HTTP_404_NOT_FOUND)
+            if not self._row_can_edit(request, obj.version.year, obj.budget_no):
+                return Response({'error': '仅专案负责人或管理员可删除推估'},
+                                status=status.HTTP_403_FORBIDDEN)
+            obj.delete()
+            return Response({'ok': True})
+        except Exception as e:
+            logger.exception('estimate delete_row fail')
+            return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+
 class EstimateRowViewSet(viewsets.ModelViewSet):
     """推估明细 CRUD（list 支持 ?month=YYYY-MM / ?version=ID 过滤）"""
     queryset = EstimateRow.objects.all().order_by('-created_at')
@@ -1769,8 +2164,11 @@ class CompareViewSet(viewsets.ReadOnlyModelViewSet):
             out_qs = list(BudgetOut.objects.filter(year=year))
             if scope == 'N':
                 out_qs = []
-            elif scope == 'W':
+            elif scope in ('W', 'T', 'E'):
+                # 预算外全部收起：T（登记）/ W（执行页生成）/ E（推估编号）同表不同前缀
                 budget_qs = []
+                if scope != 'W':
+                    out_qs = [o for o in out_qs if str(o.no or '').startswith(scope + '-')]
             budgets = budget_qs + out_qs
 
             actuals = ActualRow.objects.filter(year=year).values(
@@ -1814,10 +2212,44 @@ class CompareViewSet(viewsets.ReadOnlyModelViewSet):
                 r['cancelled'] = n.cancelled
                 r['updated_by'] = n.updated_by
 
-            # ===== 条件过滤（类别 / 机种 / 汇总说明 / 只看有差异）=====
+            # 预算负责人显示：英文名（账号）
+            try:
+                from app01.models import UserInfo
+                name_by_acc = {}
+                for u in UserInfo.objects.values('account', 'username'):
+                    if u['account']:
+                        name_by_acc[u['account']] = u['username'] or u['account']
+            except Exception:
+                logger.warning('UserInfo 读取失败，负责人回退显示账号')
+                name_by_acc = {}
+            for r in rows:
+                accs = _parse_owner_accounts(r.get('owners'))
+                if accs:
+                    parts = []
+                    for a in sorted(accs):
+                        n = name_by_acc.get(a) or ''
+                        # 英文名与账号相同时不重复显示
+                        parts.append('%s（%s）' % (n, a) if n and n != a else a)
+                    r['owners_display'] = '、'.join(parts)
+                else:
+                    r['owners_display'] = r.get('owner') or ''
+
+            # ===== 条件过滤（预算编号 / 类别 / 项目 / 客户 / 机种 / 汇总说明 / 只看有差异）=====
             cat = (p.get('type') or p.get('cat') or '').strip()
             if cat:
                 rows = [r for r in rows if r['type'] == cat]
+
+            bno_kw = (p.get('budget_no') or '').strip()
+            if bno_kw:
+                rows = [r for r in rows if bno_kw.lower() in (r['budget_no'] or '').lower()]
+
+            pcode_kw = (p.get('pcode') or '').strip()
+            if pcode_kw:
+                rows = [r for r in rows if pcode_kw.lower() in (r['project_code'] or '').lower()]
+
+            cust_kw = (p.get('cust') or '').strip()
+            if cust_kw:
+                rows = [r for r in rows if cust_kw.lower() in (r['cust'] or '').lower()]
 
             machine = (p.get('machine') or '').strip()
             if machine:
@@ -1981,7 +2413,9 @@ class CostViewSet(viewsets.ReadOnlyModelViewSet):
 
             rows = build_cost_compare(budgets, actuals, estimates, cust_bu_list, alias_list)
             if bu:
-                rows = [r for r in rows if r['bu'] == bu]
+                # APDQA = PCRD3 + APRD2 的加总（用户口径）
+                want = ('PCRD3', 'APRD2') if bu == 'APDQA' else (bu,)
+                rows = [r for r in rows if r['bu'] in want]
 
             # 标准客户 → 明细侧 PCA（附件里客户用 C38AIO / A08NB 这种写法）
             pca_by_std = {}

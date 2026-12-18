@@ -37,6 +37,8 @@ urlpatterns = [
     path('api/config/readiness/', views.config_readiness, name='config_readiness'),
     # 预算部门 / 客户下拉（部门取 PersonalInfo 当年主档，客户取已用 CUST）
     path('api/config/options/', views.config_options, name='config_options'),
+    # 筛选下拉选项（取自当年已有数据的去重值）
+    path('api/filter-options/', views.filter_options, name='filter_options'),
     # 比对说明保存（差異原因 / 原因說明 / 改進措施 / 審核狀態 / 取消標記）
     path('api/compare-note/save/', views.compare_note_save, name='compare_note_save'),
     # 页面入口

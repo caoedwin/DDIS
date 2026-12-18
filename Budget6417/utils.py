@@ -47,16 +47,28 @@ _ARCHIVE_RE = re.compile(r'^D\d+-(.+)$')   # D{id}-{原编号}
 
 
 def used_seqs(scope, year, dept):
-    """已占用的流水号集合，预算内 / 预算外各自独立。"""
+    """已占用的流水号集合。
+
+    四类编号各自独立流水池，互不占用：
+      N = 预算内（Budget 表）
+      T = 预算外专案推估登记（BudgetOut 表）
+      W = 實際月度執行自动生成的预算外编号（BudgetOut 表）
+      E = 推估编号（BudgetOut 表）
+    T / W / E 同表，靠编号前缀区分。
+    """
     from .models import Budget, BudgetOut
-    if scope == 'W':
-        qs = BudgetOut.objects.filter(year=year, dept=dept)      # 预算外为物理删除
-    else:
+    if scope == 'N':
         qs = Budget.objects.filter(year=year, dept=dept, deleted=False)
+    else:
+        qs = BudgetOut.objects.filter(year=year, dept=dept)      # 预算外为物理删除
 
     used = set()
+    prefix = scope + '-'
     for no in qs.values_list('no', flat=True):
-        m = _SEQ_TAIL_RE.search(str(no or ''))
+        no = str(no or '')
+        if not no.startswith(prefix):
+            continue
+        m = _SEQ_TAIL_RE.search(no)
         if m:
             try:
                 used.add(int(m.group(1)))
@@ -73,8 +85,8 @@ def freed_seqs(scope, year, dept):
     """
     from .models import Budget, ActualRow, EstimateRow
 
-    if scope == 'W':
-        return set()   # 预算外为物理删除，无归档记录可回收
+    if scope != 'N':
+        return set()   # 预算外 / 推估编号为物理删除，无归档记录可回收
 
     archived = {}   # 流水号 -> 原编号
     for no in Budget.objects.filter(
