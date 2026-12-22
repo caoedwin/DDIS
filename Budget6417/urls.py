@@ -39,6 +39,8 @@ urlpatterns = [
     path('api/config/options/', views.config_options, name='config_options'),
     # 筛选下拉选项（取自当年已有数据的去重值）
     path('api/filter-options/', views.filter_options, name='filter_options'),
+    # 年份下拉选项（只返回库里已有数据的年份）
+    path('api/year-options/', views.year_options, name='year_options'),
     # 预算编码规则（只读：规则定义 + 流水使用情况）
     path('api/code-rule/', views.code_rule_overview, name='code_rule_overview'),
     # 比对说明保存（差異原因 / 原因說明 / 改進措施 / 審核狀態 / 取消標記）

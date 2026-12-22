@@ -172,7 +172,7 @@ def get_menu_html(menu_data):
                         Class = "ti-layout-grid2-alt"
                     if item['title'] == 'Reliability Test Data':
                         Class = "ti-archive"
-                    if item['title'] == 'Package G Value':
+                    if item['title'] == 'Package G Value' or item['title'] == '领退预算管理系统6417':
                         Class = "ti-layout"
                     if item['title'] == 'Bouncing' or item['title'] == 'ProjectComparison':
                         Class = "ti-panel"

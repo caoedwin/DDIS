@@ -6,7 +6,10 @@ Budget6417 业务工具函数
 - 负责人英文名 → 账号 匹配（忽略大小写/空格/下划线/点号，识别顺序差异）
 """
 import re
+import json
 from decimal import Decimal
+
+from django.utils import timezone
 
 
 # ============== Matrial_Type → Material_Group 唯一映射（21 组，实测固定） ==============
@@ -186,6 +189,58 @@ def match_owner_account(username, user_info_list):
             return u.get('account') or u.get('username')
 
     return None
+
+
+# ============== 预算负责人显示：「英文名（账号/工号）」 ==============
+
+_USER_NAME_CACHE = {'at': None, 'map': {}}
+
+
+def account_name_map():
+    """账号（工号） → 英文名 映射，取自 app01.UserInfo.username；缓存 60 秒避免逐行查库"""
+    now = timezone.now()
+    at = _USER_NAME_CACHE['at']
+    if at is not None and (now - at).total_seconds() < 60:
+        return _USER_NAME_CACHE['map']
+    m = {}
+    try:
+        from app01.models import UserInfo
+        for u in UserInfo.objects.exclude(account='').values('account', 'username'):
+            acc = (u['account'] or '').strip()
+            if acc:
+                m[acc] = (u['username'] or '').strip() or acc
+    except Exception:
+        m = {}
+    _USER_NAME_CACHE['at'] = now
+    _USER_NAME_CACHE['map'] = m
+    return m
+
+
+def format_owner_accounts(accs):
+    """账号集合 → 「英文名（工号）」，多个用 、 连接；英文名缺失或与账号相同时只显示账号"""
+    accs = sorted(set(str(a).strip() for a in (accs or []) if str(a).strip()))
+    if not accs:
+        return ''
+    nm = account_name_map()
+    parts = []
+    for a in accs:
+        n = nm.get(a) or ''
+        parts.append('{}（{}）'.format(n, a) if n and n != a else a)
+    return '、'.join(parts)
+
+
+def owner_display(owners_raw, fallback=''):
+    """预算行负责人显示：优先 owners（账号 JSON 数组）→「英文名（工号）」，为空时回退 owner 串"""
+    accs = []
+    try:
+        arr = json.loads(owners_raw or '[]')
+        if isinstance(arr, list):
+            accs = arr
+    except (TypeError, ValueError):
+        pass
+    if accs:
+        return format_owner_accounts(accs)
+    return fallback or ''
 
 
 # ============== 比对口径：自动生成枚举值 ==============

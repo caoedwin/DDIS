@@ -8,20 +8,33 @@ from .models import (
     MatRule, CustAlias, CustBU, Machine, MachinePhase,
     PhaseChangeLog, CodeSeq, OwnerMap, ConfigLog, CategoryOption,
 )
+from .utils import owner_display
 
 
 class BudgetSerializer(serializers.ModelSerializer):
+    """owner_display：负责人统一显示为「英文名（账号）」，由 owners 账号数组换算"""
+
+    owner_display = serializers.SerializerMethodField()
+
     class Meta:
         model = Budget
         fields = '__all__'
         read_only_fields = ('no', 'mg', 'created_at', 'updated_at')
 
+    def get_owner_display(self, obj):
+        return owner_display(obj.owners, obj.owner)
+
 
 class BudgetOutSerializer(serializers.ModelSerializer):
+    owner_display = serializers.SerializerMethodField()
+
     class Meta:
         model = BudgetOut
         fields = '__all__'
-        read_only_fields = ('no', 'mg', 'created_at', 'updated_at')
+        read_only_fields = ('no', 'mg', 'created_by', 'created_at', 'updated_at')
+
+    def get_owner_display(self, obj):
+        return owner_display(obj.owners, obj.owner)
 
 
 class ActualRowSerializer(serializers.ModelSerializer):

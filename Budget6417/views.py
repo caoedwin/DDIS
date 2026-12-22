@@ -47,6 +47,7 @@ from .utils import (
     mg_of, generate_budget_no, preview_next_no, recover_seq,
     alloc_seqs, used_seqs,
     match_owner_account, time_compare, qty_compare, summary_enum,
+    owner_display, format_owner_accounts,
 )
 
 logger = logging.getLogger(__name__)
@@ -157,8 +158,10 @@ class BudgetReadAllWriteAdmin(BasePermission):
 class BudgetOutPermission(BasePermission):
     """预算外（T/W/E）：读对所有登录用户开放
 
-    - 新增单条（POST create）：所有登录用户，但只生成 T 编号（预算外专案推估登记）
-    - Excel 上传 / 修改 / 删除：仅 admin 或 DQA_C38_Budget6417_admin
+    - 新增单条（POST create）：所有登录用户，但只生成 T 编号（专案推估登记）
+    - 修改 / 删除：登录用户放行，对象级判定在 ViewSet 的 `_can_touch` 里
+      （管理员可改任意记录，普通用户只能改/删自己新增的）
+    - Excel 上传：仅 admin 或 DQA_C38_Budget6417_admin
     """
 
     def has_permission(self, request, view):
@@ -166,12 +169,9 @@ class BudgetOutPermission(BasePermission):
             return False
         if request.method in ('GET', 'HEAD', 'OPTIONS'):
             return True
-        action = getattr(view, 'action', '')
-        if action == 'upload':
+        if getattr(view, 'action', '') == 'upload':
             return _can_manage_budget(request)
-        if request.method == 'POST' and action == 'create':
-            return True
-        return _can_manage_budget(request)
+        return True
 
 
 def index(request):
@@ -180,6 +180,7 @@ def index(request):
     return render(request, 'Budget6417/dashboard.html', {
         'is_admin': _is_admin(request),
         'can_manage': _can_manage_budget(request),
+        'account': (request.session.get('account') or ''),
     })
 
 
@@ -238,6 +239,42 @@ def filter_options(request):
             'cust': _uniq(est_cust + act_cust),
             'type': _uniq(r['cat'] for r in budget_rows) or ['領用', '退還'],
         },
+    }, json_dumps_params={'ensure_ascii': False})
+
+
+def year_options(request):
+    """年度下拉选项：只返回库里真实存在数据的年份（年度预算 / 预算外 / 月度明细 / 推估）
+
+    GET /Budget6417/api/year-options/
+    —— 前端年份下拉改为可输入（allow-create），此接口只负责给出「有数据」的推荐项。
+    """
+    if not request.session.get('is_login', None):
+        return JsonResponse({'error': '未登录'}, status=401)
+
+    years = set()
+    for qs in (
+        Budget.objects.filter(deleted=False).values_list('year', flat=True).distinct(),
+        BudgetOut.objects.values_list('year', flat=True).distinct(),
+        ActualRow.objects.values_list('year', flat=True).distinct(),
+        EstimateVersion.objects.values_list('year', flat=True).distinct(),
+    ):
+        for y in qs:
+            if y:
+                years.add(int(y))
+    years.add(timezone.now().year)
+
+    # 详细分布，便于前端提示「哪些年有数据」
+    detail = {}
+    for t, label in ((Budget, 'budget'), (BudgetOut, 'budget_out'),
+                     (ActualRow, 'actual'), (EstimateVersion, 'estimate')):
+        qs = t.objects.filter(deleted=False) if t is Budget else t.objects.all()
+        qs = qs.values_list('year', flat=True).distinct()
+        detail[label] = sorted(set(int(y) for y in qs if y))
+
+    return JsonResponse({
+        'years': sorted(years, reverse=True),
+        'current': timezone.now().year,
+        'detail': detail,
     }, json_dumps_params={'ensure_ascii': False})
 
 
@@ -1056,6 +1093,7 @@ class BudgetOutViewSet(viewsets.ModelViewSet):
             dept = request.data.get('dept') or obj.dept
             obj.no = generate_budget_no('T', year, dept)
             obj.mg = mg_of(obj.mt) or obj.mg
+            obj.created_by = (request.session.get('account') or '')[:50]
             obj.save()
             headers = self.get_success_headers(serializer.data)
             return Response(BudgetOutSerializer(obj).data,
@@ -1068,11 +1106,14 @@ class BudgetOutViewSet(viewsets.ModelViewSet):
         try:
             partial = kwargs.pop('partial', False)
             instance = self.get_object()
+            if not self._can_touch(request, instance):
+                return Response({'error': '只能修改自己新增的专案推估登记'}, status=status.HTTP_403_FORBIDDEN)
             serializer = self.get_serializer(instance, data=request.data, partial=partial)
             serializer.is_valid(raise_exception=True)
             obj = serializer.save()
             obj.no = instance.no
             obj.mg = mg_of(obj.mt) or obj.mg
+            obj.created_by = instance.created_by
             obj.save()
             return Response(BudgetOutSerializer(obj).data)
         except Exception as e:
@@ -1083,12 +1124,24 @@ class BudgetOutViewSet(viewsets.ModelViewSet):
         """物理删除预算外：编号会被回收，先解除下游引用，避免串到新记录"""
         try:
             instance = self.get_object()
+            if not self._can_touch(request, instance):
+                return Response({'error': '只能删除自己新增的专案推估登记'}, status=status.HTTP_403_FORBIDDEN)
             detached = _sync_budget_refs(instance.no, '')
             instance.delete()
             return Response({'ok': True, 'detached_rows': detached})
         except Exception as e:
             logger.exception('BudgetOutViewSet.destroy fail')
             return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+    @staticmethod
+    def _can_touch(request, instance):
+        """管理员可改任意预算外；普通用户只能改自己新增的（W 由系统生成，仅管理员可改）"""
+        if _can_manage_budget(request):
+            return True
+        acc = (request.session.get('account') or '').strip()
+        if not acc or not instance.created_by:
+            return False
+        return instance.created_by == acc
 
     @action(detail=False, methods=['post'], url_path='upload')
     def upload(self, request):
@@ -1506,6 +1559,15 @@ class ActualRowViewSet(viewsets.ModelViewSet):
             allowed |= owners_by_pcode.get(r['order'] or '', set())
             can_edit = bool(is_manager or (my_account and my_account in allowed))
 
+            # 專案負責人统一显示「英文名（工号）」：账号取预算行 owners，未挂接时按 ProjectCode 反查
+            if b is not None:
+                owner_disp = owner_display(b.owners, b.owner)
+            elif sb is not None:
+                owner_disp = owner_display(sb.owners, sb.owner)
+            else:
+                owner_disp = (format_owner_accounts(owners_by_pcode.get(r['order'] or '', set()))
+                              or owner_by_pcode.get(r['order'] or '', ''))
+
             rows.append({
                 'key': '|'.join(str(x) for x in key),
                 'cat': r['cat'] or '',
@@ -1529,10 +1591,8 @@ class ActualRowViewSet(viewsets.ModelViewSet):
                 'budget_no': bno_raw,
                 'budget_no_stale': bno_stale,
                 'budget_nos': nos,
-                # 專案負責人（来自预算行 owners 显示串）+ 更新人（实际操作账号，自动记录）
-                'budget_owner': (b.owner if b and b.owner
-                                 else (sb.owner if sb and sb.owner
-                                       else owner_by_pcode.get(r['order'] or '', ''))),
+                # 專案負責人（英文名（工號））+ 更新人（实际操作账号，自动记录）
+                'budget_owner': owner_disp,
                 'owner': assign_owner.get(key, ''),
                 'can_edit': can_edit,
                 'assign_at': r['last_assign'].strftime('%Y-%m-%d %H:%M') if r['last_assign'] else '',
@@ -2088,6 +2148,7 @@ class EstimateVersionViewSet(viewsets.ModelViewSet):
                     'kind': KIND.get(prefix, '預算內'),
                     'type': b.cat or '',
                     'dept_code': b.dept or '', 'owner': b.owner or '',
+                    'owner_display': owner_display(b.owners, b.owner),
                     'owners': b.owners or '[]',
                     'material_group': b.mg or '', 'material_type': b.mt or '',
                     'cust': b.cust or '', 'category': b.cg or '',
@@ -2258,17 +2319,17 @@ class MatRuleViewSet(viewsets.ModelViewSet):
 
 
 class CustAliasViewSet(viewsets.ModelViewSet):
-    """客户别名 CRUD"""
+    """客户别名 CRUD — 读取放开（预算 / 推估弹窗的客户下拉数据源），写入限管理员"""
     queryset = CustAlias.objects.all().order_by('-since_year')
     serializer_class = CustAliasSerializer
-    permission_classes = [ConfigAdminPermission]
+    permission_classes = [ConfigAdminWritePermission]
 
 
 class CategoryOptionViewSet(viewsets.ModelViewSet):
-    """Category 类别维护 CRUD"""
+    """Category 类别维护 CRUD — 读取放开（推估弹窗下拉数据源），写入限管理员"""
     queryset = CategoryOption.objects.all().order_by('sort', 'code')
     serializer_class = CategoryOptionSerializer
-    permission_classes = [ConfigAdminPermission]
+    permission_classes = [ConfigAdminWritePermission]
 
 
 class CustBUViewSet(viewsets.ModelViewSet):

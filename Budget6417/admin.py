@@ -25,11 +25,20 @@ class BudgetAdmin(admin.ModelAdmin):
 
 @admin.register(BudgetOut)
 class BudgetOutAdmin(BudgetAdmin):
-    list_display = ('no', 'year', 'cat', 'dept', 'owner', 'mg', 'mt',
-                    'cust', 'pcode', 'price', 'note', 'created_at')
+    """预算外：T（专案推估登记）/ W（實際月度執行生成）/ E（推估编号）同表，按编号前缀区分"""
+
+    list_display = ('no', 'kind', 'year', 'cat', 'dept', 'owner', 'mg', 'mt',
+                    'cust', 'pcode', 'price', 'created_by', 'note', 'created_at')
     list_filter = ('year', 'cat', 'dept', 'cust', 'mt', 'mg')  # BudgetOut 没有 scope
+    search_fields = ('no', 'pcode', 'owner', 'pname', 'created_by')
     readonly_fields = ('no', 'created_at', 'updated_at')
     list_per_page = 500
+
+    def kind(self, obj):
+        """编号类型（按前缀）"""
+        return {'T': 'T 专案推估登记', 'W': 'W 预算外（執行頁生成）',
+                'E': 'E 推估编号'}.get(str(obj.no or '')[:1].upper(), '-')
+    kind.short_description = '编号类型'
 
 
 @admin.register(ActualRow)

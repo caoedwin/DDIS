@@ -61,6 +61,24 @@
   float: none !important; flex: none !important;
   margin: 0 8px 8px 0 !important;
 }
+/* 控件较多的筛选条（月度推估 / 實際月度執行 / 执行比对表）：加大控件间距，避免挤成一团 */
+.budget6417-dashboard .tab-toolbar.toolbar-spread > *,
+.budget6417-dashboard .search-bar.toolbar-spread > * {
+  margin: 0 22px 12px 0 !important;
+}
+/* 筛选框统一宽度：覆盖各处内联的 100~120px 窄宽度，
+   否则月份 / 年度这类窄框会把 clearable 的清空 ❌ 挤住、文字与图标重叠 */
+.budget6417-dashboard .tab-toolbar .el-select,
+.budget6417-dashboard .tab-toolbar .el-input,
+.budget6417-dashboard .search-bar .el-select,
+.budget6417-dashboard .search-bar .el-input {
+  width: 180px !important;
+}
+/* 預算編號较长，单独给宽一点 */
+.budget6417-dashboard .tab-toolbar .el-select.wide,
+.budget6417-dashboard .search-bar .el-select.wide {
+  width: 215px !important;
+}
 /* 按钮给定最小宽度，杜绝被压扁 */
 .budget6417-dashboard .tab-toolbar .el-button,
 .budget6417-dashboard .search-bar .el-button {
@@ -217,11 +235,14 @@
     <el-tab-pane label="① 年度预算" name="budget">
 
       <!-- 顶部说明（与原型一致） -->
+      <div v-if="!canManage" class="proto-note warn">
+        <span class="ni">!</span>
+        <div>本页仅 <span class="mono">admin</span> / <span class="mono">DQA_C38_Budget6417_admin</span> 可访问。如需登记预算外专案，请到「③ 月度推估」页的「专案推估登记」区域。</div>
+      </div>
+      <div v-if="canManage">
       <div class="proto-note info">
         <span class="ni">i</span>
-        <div><strong>输入① 年度预算</strong> — 一行 = 一个预算编码，含 12 个月数量与单价；金额 = 数量 × 单价。预算编码由系统生成且唯一，格式 <span class="mono">&lt;内/外&gt;-&lt;年度&gt;-&lt;部门代码&gt;-&lt;3 位流水&gt;</span>，示例 <span class="mono">N-2026-KMU0BQAAB0-001</span>。退还行数量为负数。
-          <br><strong>权限</strong>：<span v-if="canManage">管理员可维护预算内、预算外与 W 表全部内容。</span><span v-else>当前账号仅可<strong>搜索查看</strong>预算内（N）与预算外（W），可<strong>新增预算外专案推估登记（T）</strong>，不能编辑或删除。</span>
-        </div>
+        <div><strong>输入① 年度预算</strong> — 一行 = 一个预算编码，含 12 个月数量与单价；金额 = 数量 × 单价。预算编码由系统生成且唯一，格式 <span class="mono">&lt;内/外&gt;-&lt;年度&gt;-&lt;部门代码&gt;-&lt;3 位流水&gt;</span>，示例 <span class="mono">N-2026-KMU0BQAAB0-001</span>。退还行数量为负数。本页仅 <span class="mono">admin</span> / <span class="mono">DQA_C38_Budget6417_admin</span> 可访问。</div>
       </div>
 
       <!-- 搜索栏 -->
@@ -261,9 +282,9 @@
           </el-table-column>
           <el-table-column label="類別" prop="cat" width="80"></el-table-column>
           <el-table-column label="預算部門代碼" prop="dept" width="110"></el-table-column>
-          <el-table-column label="預算負責人" prop="owners" width="160">
+          <el-table-column label="預算負責人" prop="owners" width="180">
             <template slot-scope="scope">
-              <span>[[ budget_ownersText(scope.row) ]]</span>
+              <span>[[ scope.row.owner_display || budget_ownersText(scope.row) ]]</span>
             </template>
           </el-table-column>
           <el-table-column label="Material_Group" prop="mg" width="120"></el-table-column>
@@ -358,9 +379,9 @@
         <el-table :data="budgetOutList" border stripe size="small" v-loading="budget_loadingOut" height="300">
           <el-table-column label="預算編號" prop="no" width="150" fixed></el-table-column>          <el-table-column label="類別" prop="cat" width="80"></el-table-column>
           <el-table-column label="預算部門代碼" prop="dept" width="110"></el-table-column>
-          <el-table-column label="預算負責人" prop="owners" width="160">
+          <el-table-column label="預算負責人" prop="owners" width="180">
             <template slot-scope="scope">
-              <span>[[ budget_ownersText(scope.row) ]]</span>
+              <span>[[ scope.row.owner_display || budget_ownersText(scope.row) ]]</span>
             </template>
           </el-table-column>
           <el-table-column label="Material_Group" prop="mg" width="120"></el-table-column>
@@ -401,9 +422,9 @@
           <el-table-column label="預算編號" prop="no" width="150" fixed></el-table-column>
           <el-table-column label="類別" prop="cat" width="80"></el-table-column>
           <el-table-column label="預算部門代碼" prop="dept" width="110"></el-table-column>
-          <el-table-column label="預算負責人" prop="owners" width="160">
+          <el-table-column label="預算負責人" prop="owners" width="180">
             <template slot-scope="scope">
-              <span>[[ budget_ownersText(scope.row) ]]</span>
+              <span>[[ scope.row.owner_display || budget_ownersText(scope.row) ]]</span>
             </template>
           </el-table-column>
           <el-table-column label="Material_Group" prop="mg" width="120"></el-table-column>
@@ -427,6 +448,8 @@
           <el-table-column label="登记原因" prop="note" width="220" show-overflow-tooltip></el-table-column>
         </el-table>
       </el-card>
+
+      </div><!-- /canManage：预算内搜索 + 列表 + 预算外表 -->
 
       <!-- 编辑弹窗 -->
       <el-dialog :visible.sync="budget_editDialogVisible" :title="budget_isEdit ? '编辑预算' : '新增预算'" width="900px" top="5vh" @close="budget_resetForm" append-to-body
@@ -553,10 +576,11 @@
              element-loading-background="rgba(0,0,0,0.35)">
         <el-form label-width="90px" size="small" style="margin-bottom: 12px;">
           <el-form-item label="預算年度">
-            <el-select v-model="budget_uploadYear" style="width: 160px;" :disabled="budget_uploadLoading">
+            <el-select v-model="budget_uploadYear" style="width: 160px;" :disabled="budget_uploadLoading"
+                       filterable allow-create default-first-option>
               <el-option v-for="y in budget_yearOptions" :key="y" :label="y + ' 年'" :value="y"></el-option>
             </el-select>
-            <span style="margin-left: 8px; font-size: 12px; color: #909399;">默认当年，可修改</span>
+            <span style="margin-left: 8px; font-size: 12px; color: #909399;">默认当年；下拉只列已有数据的年份，也可直接输入任意年份</span>
           </el-form-item>
         </el-form>
         <el-upload
@@ -705,7 +729,8 @@
       <!-- 顶部操作栏 -->
       <div class="header-bar">
         <span>年度：</span>
-        <el-select v-model="estimate_year" size="small" style="width:110px" @change="estimate_fetchAll">
+        <el-select v-model="estimate_year" size="small" style="width:110px" @change="estimate_fetchAll"
+                   filterable allow-create default-first-option>
           <el-option v-for="y in budget_yearOptions" :key="y" :label="y + ' 年'" :value="y"></el-option>
         </el-select>
         <el-tag size="small" type="success" v-if="estimate_version">
@@ -715,24 +740,24 @@
         <span class="sub">历史版本只保存、不展示；本页只显示最新推估结果</span>
         <div style="flex:1"></div>
         <el-button size="small" icon="el-icon-refresh" @click="estimate_fetchAll">刷新</el-button>
-        <el-button type="primary" size="small" icon="el-icon-plus" @click="estimate_openNoDialog">+ 新增推估编号</el-button>
+        <el-button type="primary" size="small" icon="el-icon-tickets" @click="estimate_openOutList">② 专案推估登记（T）</el-button>
       </div>
 
       <!-- 筛选栏：年走服务端，月 / ProjectCode / 部门 / CUST / Category 本地组合筛选 -->
-      <div class="tab-toolbar">
-        <el-select v-model="estimate_search.month" placeholder="月份" clearable size="small" style="width:100px; margin:0 8px 8px 0;">
+      <div class="tab-toolbar toolbar-spread">
+        <el-select v-model="estimate_search.month" placeholder="月份" clearable size="small">
           <el-option v-for="m in 12" :key="'esm-' + m" :label="m + ' 月'" :value="m"></el-option>
         </el-select>
-        <el-select v-model="estimate_search.pcode" placeholder="ProjectCode" clearable filterable size="small" style="width:170px;">
+        <el-select v-model="estimate_search.pcode" placeholder="ProjectCode" clearable filterable size="small">
           <el-option v-for="v in (estimate_filterOpts.pcode || [])" :key="'ep-' + v" :label="v" :value="v"></el-option>
         </el-select>
-        <el-select v-model="estimate_search.dept" placeholder="預算部門代碼" clearable filterable size="small" style="width:170px;">
+        <el-select v-model="estimate_search.dept" placeholder="預算部門代碼" clearable filterable size="small">
           <el-option v-for="v in (estimate_filterOpts.dept || [])" :key="'ed-' + v" :label="v" :value="v"></el-option>
         </el-select>
-        <el-select v-model="estimate_search.cust" placeholder="CUST" clearable filterable size="small" style="width:140px;">
+        <el-select v-model="estimate_search.cust" placeholder="CUST" clearable filterable size="small">
           <el-option v-for="v in (estimate_filterOpts.cust || [])" :key="'ec-' + v" :label="v" :value="v"></el-option>
         </el-select>
-        <el-select v-model="estimate_search.category" placeholder="Category" clearable filterable size="small" style="width:150px;">
+        <el-select v-model="estimate_search.category" placeholder="Category" clearable filterable size="small">
           <el-option v-for="v in (estimate_filterOpts.category || [])" :key="'eg-' + v" :label="v" :value="v"></el-option>
         </el-select>
       </div>
@@ -740,7 +765,7 @@
       <!-- 主表格：一行 = 一个编号；展开显示该编号下的推估组 -->
       <el-card shadow="hover">
         <div slot="header">
-          <span>预估明细 · 一行 = 一个编号（预算内 N ＋ 预算外 T/W ＋ 推估编号 E）· 点行首箭头展开已推估的月份组 · 右侧「添加」按月份追加一组（月份 / 数量 / 是否取消），<strong>推估人与推估日期自动取登录账号与保存时间</strong> · 同一编号同一月份重复添加会覆盖该组</span>
+          <span>预估明细 · 一行 = 一个编号（预算内 N ＋ 预算外 T/W ＋ 推估编号 E） · 右侧「添加」按月份追加一组（月份 / 数量 / 是否取消），<strong>推估人与推估日期自动取登录账号与保存时间</strong> · 同一编号同一月份重复添加会覆盖该组</span>
           <span class="sub" style="margin-left:8px;">共 [[ estimate_filteredRows.length ]] / [[ estimate_rows.length ]] 个编号</span>
         </div>
         <el-table ref="estimateTable" :data="estimate_pageRows" border stripe size="small" v-loading="estimate_rowsLoading" height="600"
@@ -780,7 +805,7 @@
           <el-table-column label="年度" prop="year" width="70" align="right"></el-table-column>
           <el-table-column label="類別" prop="type" width="80"></el-table-column>
           <el-table-column label="預算部門代碼" prop="dept_code" width="120"></el-table-column>
-          <el-table-column label="預算負責人" prop="owner" width="150" show-overflow-tooltip></el-table-column>
+          <el-table-column label="預算負責人" prop="owner_display" width="190" show-overflow-tooltip></el-table-column>
           <el-table-column label="Material_Group" prop="material_group" width="120"></el-table-column>
           <el-table-column label="Matrial_Type" prop="material_type" width="110"></el-table-column>
           <el-table-column label="CUST" prop="cust" width="100"></el-table-column>
@@ -855,51 +880,50 @@
         </span>
       </el-dialog>
 
-      <!-- 新增推估编号（E） -->
-      <el-dialog :visible.sync="estimate_noVisible" title="新增推估编号（无预算、预计会发生的专案）" width="620px"
-                 :close-on-click-modal="false" :close-on-press-escape="false">
-        <el-form label-width="130px" size="small">
-          <el-form-item label="預算部門代碼">
-            <el-select v-model="estimate_noForm.dept" filterable style="width:100%">
-              <el-option v-for="d in deptOptions" :key="d.code"
-                         :label="d.code + ' · ' + (d.chu || '') + (d.bu ? ' / ' + d.bu : '')"
-                         :value="d.code"></el-option>
-            </el-select>
-          </el-form-item>
-          <el-form-item label="類別">
-            <el-select v-model="estimate_noForm.cat" style="width:100%">
-              <el-option label="領用" value="領用"></el-option>
-              <el-option label="退還" value="退還"></el-option>
-            </el-select>
-          </el-form-item>
-          <el-form-item label="Matrial_Type">
-            <el-select v-model="estimate_noForm.mt" filterable style="width:100%" @change="estimate_noForm.mg = mg_of(estimate_noForm.mt)">
-              <el-option v-for="m in matTypeOptions" :key="m" :label="m" :value="m"></el-option>
-            </el-select>
-          </el-form-item>
-          <el-form-item label="CUST / Category">
-            <el-input v-model="estimate_noForm.cust" style="width:46%" placeholder="CUST"></el-input>
-            <el-input v-model="estimate_noForm.cg" style="width:46%; margin-left:8px;" placeholder="Category"></el-input>
-          </el-form-item>
-          <el-form-item label="ProjectCode / Name">
-            <el-input v-model="estimate_noForm.pcode" style="width:46%" placeholder="ProjectCode"></el-input>
-            <el-input v-model="estimate_noForm.pname" style="width:46%; margin-left:8px;" placeholder="ProjectName"></el-input>
-          </el-form-item>
-          <el-form-item label="單價(CNY)">
-            <el-input-number v-model="estimate_noForm.price" :min="0" :precision="4" :controls="false" style="width:100%"></el-input-number>
-          </el-form-item>
-          <el-divider content-position="left">12 月数量（可留空，后续在预算外专案推估登记补录）</el-divider>
-          <el-row :gutter="8">
-            <el-col :span="4" v-for="n in 12" :key="'eno-' + n">
-              <el-form-item :label="n + '月'" label-width="42px">
-                <el-input-number v-model="estimate_noForm.qtys[n]" :min="0" :controls="false" size="small" style="width:100%"></el-input-number>
-              </el-form-item>
-            </el-col>
-          </el-row>
-        </el-form>
+      <!-- 预算外专案推估登记（T）：弹窗展示，不影响主页面布局 -->
+      <el-dialog :visible.sync="estimate_outVisible" title="预算外专案推估登记（預算外，编号 T 开头）" width="92%"
+                 top="6vh" append-to-body :close-on-click-modal="false">
+        <div class="tab-toolbar">
+          <span class="sub">所有用户可查看全部登记；只能编辑 / 删除自己新增的记录（管理员可改任意记录）</span>
+          <el-button type="primary" size="small" icon="el-icon-plus" @click="estimate_openOutCreate">+ 新增专案推估登记</el-button>
+          <el-button size="small" icon="el-icon-refresh" @click="estimate_fetchOut">刷新</el-button>
+        </div>
+        <el-table :data="estimate_outList" border stripe size="small" v-loading="estimate_loadingOut" height="420"
+                  empty-text="还没有预算外专案推估登记">
+          <el-table-column label="預算編號" prop="no" width="180" fixed></el-table-column>
+          <el-table-column label="類別" prop="cat" width="80"></el-table-column>
+          <el-table-column label="預算部門代碼" prop="dept" width="120"></el-table-column>
+          <el-table-column label="Matrial_Type" prop="mt" width="110"></el-table-column>
+          <el-table-column label="Material_Group" prop="mg" width="120"></el-table-column>
+          <el-table-column label="CUST" prop="cust" width="100"></el-table-column>
+          <el-table-column label="Category" prop="cg" width="100"></el-table-column>
+          <el-table-column label="ProjectCode" prop="pcode" width="120"></el-table-column>
+          <el-table-column label="ProjectName" prop="pname" width="160" show-overflow-tooltip></el-table-column>
+          <el-table-column label="單價(CNY)" prop="price" width="100"></el-table-column>
+          <el-table-column label="12 月数量（有数月份）" width="230" show-overflow-tooltip>
+            <template slot-scope="scope"><span class="sub">[[ budget_monthText(scope.row) ]]</span></template>
+          </el-table-column>
+          <el-table-column label="總數量" width="90" align="right">
+            <template slot-scope="scope">[[ budget_sumQty(scope.row) ]]</template>
+          </el-table-column>
+          <el-table-column label="總金額" width="110" align="right">
+            <template slot-scope="scope">¥[[ budget_totalAmount(scope.row) ]]</template>
+          </el-table-column>
+          <el-table-column label="登記人" prop="created_by" width="120">
+            <template slot-scope="scope"><span class="sub">[[ scope.row.created_by || '-' ]]</span></template>
+          </el-table-column>
+          <el-table-column label="操作" width="140" fixed="right">
+            <template slot-scope="scope">
+              <template v-if="canManage || scope.row.created_by === myAccount">
+                <el-button type="text" size="mini" icon="el-icon-edit" @click="budget_openOutEdit(scope.row)">编辑</el-button>
+                <el-button type="text" size="mini" icon="el-icon-delete" style="color:#F56C6C" @click="budget_deleteOutRow(scope.row)">删除</el-button>
+              </template>
+              <span v-else class="sub">无权限</span>
+            </template>
+          </el-table-column>
+        </el-table>
         <span slot="footer">
-          <el-button size="small" @click="estimate_noVisible = false">取消</el-button>
-          <el-button size="small" type="primary" :loading="estimate_noLoading" @click="estimate_submitNo">创建编号</el-button>
+          <el-button size="small" @click="estimate_outVisible = false">关闭</el-button>
         </span>
       </el-dialog>
 
@@ -966,28 +990,29 @@
             <el-button size="small" icon="el-icon-download" @click="exec_exportData">导出</el-button>
           </div>
         </div>
-        <div class="tab-toolbar">
-          <el-select v-model="exec_search.year" size="small" style="width:110px; margin:0 8px 8px 0;" @change="exec_onYearChange">
+        <div class="tab-toolbar toolbar-spread">
+          <el-select v-model="exec_search.year" size="small" @change="exec_onYearChange"
+                     filterable allow-create default-first-option>
             <el-option v-for="y in budget_yearOptions" :key="y" :label="y + ' 年'" :value="y"></el-option>
           </el-select>
-          <el-select v-model="exec_search.month" placeholder="月份" clearable size="small" style="width:100px;" @change="exec_fetch">
+          <el-select v-model="exec_search.month" placeholder="月份" clearable size="small" @change="exec_fetch">
             <el-option v-for="m in 12" :key="m" :label="m + ' 月'" :value="m"></el-option>
           </el-select>
-          <el-select v-model="exec_search.cat" placeholder="类别" clearable size="small" style="width:110px;" @change="exec_fetch">
+          <el-select v-model="exec_search.cat" placeholder="类别" clearable size="small" @change="exec_fetch">
             <el-option label="領用" value="領用"></el-option>
             <el-option label="退還" value="退還"></el-option>
           </el-select>
-          <el-select v-model="exec_search.match_status" placeholder="匹配状态" clearable size="small" style="width:120px;" @change="exec_fetch">
+          <el-select v-model="exec_search.match_status" placeholder="匹配状态" clearable size="small" @change="exec_fetch">
             <el-option label="已匹配" value="matched"></el-option>
             <el-option label="未匹配" value="unmatched"></el-option>
           </el-select>
-          <el-select v-model="exec_search.pcode" placeholder="ProjectCode" clearable filterable size="small" style="width:170px;" @change="exec_fetch">
+          <el-select v-model="exec_search.pcode" placeholder="ProjectCode" clearable filterable size="small" @change="exec_fetch">
             <el-option v-for="v in (exec_filterOpts.pcode || [])" :key="'xp-' + v" :label="v" :value="v"></el-option>
           </el-select>
-          <el-select v-model="exec_search.cust" placeholder="CUST / PCA" clearable filterable size="small" style="width:160px;" @change="exec_fetch">
+          <el-select v-model="exec_search.cust" placeholder="CUST / PCA" clearable filterable size="small" @change="exec_fetch">
             <el-option v-for="v in (exec_filterOpts.cust || [])" :key="'xc-' + v" :label="v" :value="v"></el-option>
           </el-select>
-          <el-select v-model="exec_search.dept" placeholder="部門代碼" clearable filterable size="small" style="width:160px; margin:0 8px 8px 0;" @change="exec_fetch">
+          <el-select v-model="exec_search.dept" placeholder="部門代碼" clearable filterable size="small" @change="exec_fetch">
             <el-option v-for="v in (exec_filterOpts.dept || [])" :key="'xd-' + v" :label="v" :value="v"></el-option>
           </el-select>
         </div>
@@ -1046,14 +1071,14 @@
           </el-form-item>
           <el-form-item label="對應預算編號">
             <el-select v-model="exec_pickNo" filterable clearable style="width:100%"
-                       :placeholder="'输入编号 / ProjectCode 搜索 ' + exec_search.year + ' 年预算编号'"
-                       no-data-text="当年没有匹配的预算编号">
+                       :placeholder="'输入编号 / ProjectCode 搜索 ' + exec_search.year + ' 年编号'"
+                       no-data-text="当年没有匹配的编号">
               <el-option v-for="b in exec_budgetOptions" :key="b.no"
-                         :label="b.no + (b.pname ? ' · ' + b.pname : '') + (b.cg ? ' [' + b.cg + ']' : '')"
+                         :label="b.no + (b.kind ? ' · ' + b.kind : '') + (b.pname ? ' · ' + b.pname : '') + (b.cg ? ' [' + b.cg + ']' : '')"
                          :value="b.no"></el-option>
             </el-select>
             <div class="sub" style="margin-top:4px;">
-              共 [[ exec_budgetOptions.length ]] 个 [[ exec_search.year ]] 年预算编号；清空后点保存即取消挂接
+              共 [[ exec_budgetOptions.length ]] 个 [[ exec_search.year ]] 年编号（预算内 N ＋ 预算外专案推估 T ＋ 预算外 W）；清空后点保存即取消挂接
             </div>
           </el-form-item>
           <el-form-item label="无对应编号？">
@@ -1107,9 +1132,19 @@
 执行率            = 实际数量 ÷ 预算数量
 预算首月 / 执行首月 = 该编号全年最早有数量的月份（用于對比_時間）
 推估數量          = EstimateRow(编号, 月份) 最新值，未填默认 = 预算数量
-实际单价(加权)     = 实际金额 ÷ 实际数量
-量差              = 差異1數量 × 预算单价
-價差              = 实际数量 × (实际单价 − 预算单价)</pre>
+实际单价(加权)     = 该「預算編號 + 月份」下全部明细行的 Σ实际金额 ÷ Σ实际数量
+                    汇总范围：同一年度、同一預算編號（ActualRow.budget_no）、同一月份的所有明细行，
+                              不再按 MG / MT / CUST / ProjectCode 二次拆分，整月混在一起算一个均价
+                    计算顺序：先把金额与数量分别加总，最后才相除（不是各明细行单价的平均），
+                              所以数量大的明细行权重大
+                    举例：明细①数量 10 / 金额 1,000（单价 100）＋ 明细②数量 90 / 金额 18,000（单价 200）
+                          → Σ数量 100、Σ金额 19,000 → 加权单价 190
+                          （若错按行单价简单平均会得 150，与真实成本相差 40 元/台）
+                    留空：数量合计为 0 时留空；退還类明细数量与金额同为负，相除仍得正单价
+量差              = (实际数量 − 预算数量) × 预算单价
+價差              = 实际数量 × (实际单价 − 预算单价)
+恒等关系          = 差異1金額 = 量差 + 價差（三者恒成立，可用于自检）
+空值规则          = 实际数量为 0 → 实际单价 / 價差 留空；预算单价为 0（未挂接行且无同 ProjectCode 预算行）→ 價差 留空、量差 = 0</pre>
           <p><strong>三列枚举（只允许以下取值）</strong></p>
           <ul>
             <li>對比_時間：A. 月份一致 | B. 時間提前 N 月 | C. 時間延後 N 月（任一侧无数量时留空）</li>
@@ -1121,20 +1156,21 @@
       </div>
 
       <!-- 搜索栏 -->
-      <div class="search-bar">
-        <el-select v-model="compare_search.year" placeholder="年度" size="small" style="width:100px;" @change="compare_fetch">
+      <div class="search-bar toolbar-spread">
+        <el-select v-model="compare_search.year" placeholder="年度" size="small" @change="compare_fetch"
+                   filterable allow-create default-first-option>
           <el-option v-for="y in budget_yearOptions" :key="'cy-' + y" :label="y + ' 年'" :value="y"></el-option>
         </el-select>
-        <el-select v-model="compare_search.month" placeholder="月份" clearable size="small" style="width:100px;" @change="compare_fetch">
+        <el-select v-model="compare_search.month" placeholder="月份" clearable size="small" @change="compare_fetch">
           <el-option v-for="m in 12" :key="'cm-' + m" :label="m + ' 月'" :value="m"></el-option>
         </el-select>
-        <el-select v-model="compare_search.budget_no" placeholder="預算編號" clearable filterable size="small" style="width:210px;" @change="compare_fetch">
+        <el-select v-model="compare_search.budget_no" placeholder="預算編號" clearable filterable size="small" class="wide" @change="compare_fetch">
           <el-option v-for="v in (compare_filterOpts.budget_no || [])" :key="'cb-' + v" :label="v" :value="v"></el-option>
         </el-select>
-        <el-select v-model="compare_search.pcode" placeholder="ProjectCode" clearable filterable size="small" style="width:170px;" @change="compare_fetch">
+        <el-select v-model="compare_search.pcode" placeholder="ProjectCode" clearable filterable size="small" @change="compare_fetch">
           <el-option v-for="v in (compare_filterOpts.pcode || [])" :key="'cp-' + v" :label="v" :value="v"></el-option>
         </el-select>
-        <el-select v-model="compare_search.cust" placeholder="CUST" clearable filterable size="small" style="width:140px;" @change="compare_fetch">
+        <el-select v-model="compare_search.cust" placeholder="CUST" clearable filterable size="small" @change="compare_fetch">
           <el-option v-for="v in (compare_filterOpts.cust || [])" :key="'cc-' + v" :label="v" :value="v"></el-option>
         </el-select>
         <el-select v-model="compare_search.type" placeholder="類別" clearable size="small" @change="compare_fetch">
@@ -1320,7 +1356,8 @@
 
       <div class="header-bar">
         <span>年份：</span>
-        <el-select v-model="cost_year" size="small" style="width:120px" @change="cost_fetch">
+        <el-select v-model="cost_year" size="small" style="width:120px" @change="cost_fetch"
+                   filterable allow-create default-first-option>
           <el-option v-for="y in cost_yearOptions" :key="y" :label="y + ' 年'" :value="y"></el-option>
         </el-select>
         <el-tag size="small">数据来源 /Budget6417/api/cost/</el-tag>
@@ -1510,7 +1547,8 @@
           </div>
           <div class="proto-card-actions">
             <span class="sub">查看年度</span>
-            <el-select v-model="config_readinessYear" size="small" style="width: 110px;" @change="config_fetchReadiness">
+            <el-select v-model="config_readinessYear" size="small" style="width: 110px;" @change="config_fetchReadiness"
+                       filterable allow-create default-first-option>
               <el-option v-for="y in budget_yearOptions" :key="y" :label="y + ' 年'" :value="y"></el-option>
             </el-select>
           </div>
@@ -1976,10 +2014,9 @@ new Vue({
   delimiters: ['[[', ']]'],
   data: function() {
     var now = new Date();
-    var costYearOptions = [];
-    for (var i = 0; i < 7; i++) {
-      costYearOptions.push(now.getFullYear() - 3 + i);
-    }
+    /* 年份下拉：由 /api/year-options/ 返回「库里有数据的年份」，并允许手输任意年份，
+       因此不再使用固定 7 年区间（原 2023~2029 会让无数据年份也出现在下拉里） */
+    var sharedYearOptions = [now.getFullYear()];
     return {
 
       /* ===== Dashboard Tab 控制 ===== */
@@ -2028,7 +2065,7 @@ new Vue({
       },
       budget_selectedRows: [],
       budget_uploadYear: now.getFullYear(),
-      budget_yearOptions: costYearOptions,
+      budget_yearOptions: sharedYearOptions,
 
       /* ===== Tab 2: 月度明细 (actual) ===== */
       actualList: [],
@@ -2076,6 +2113,9 @@ new Vue({
       estimate_filterOpts: { pcode: [], dept: [], cust: [], category: [] },
       estimate_version: null,
       estimate_rows: [],
+      estimate_outList: [],
+      estimate_loadingOut: false,
+      myAccount: '{{ account|escapejs }}',
       estimate_rowsLoading: false,
       estimate_page: 1,
       estimate_pageSize: 100,
@@ -2083,12 +2123,8 @@ new Vue({
       estimate_addLoading: false,
       estimate_addRow: null,
       estimate_addForm: { month: 1, qty: 0, cancelled: false },
-      estimate_noVisible: false,
-      estimate_noLoading: false,
-      estimate_noForm: { dept: '', cat: '領用', mt: '', mg: '', cust: '', cg: '',
-                         pcode: '', pname: '', price: 0,
-                         qtys: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0,
-                                 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0 } },
+      /* 预算外专案推估登记（T）弹窗 */
+      estimate_outVisible: false,
 
       /* ===== Tab 4: 执行比对表 (compare) ===== */
       compareList: [],
@@ -2113,7 +2149,7 @@ new Vue({
 
       /* ===== Tab 5: 费用比较 (cost) ===== */
       cost_year: now.getFullYear(),
-      cost_yearOptions: costYearOptions,
+      cost_yearOptions: sharedYearOptions,
       cost_loading: false,
       cost_buLoading: false,
       costList: [],
@@ -2305,6 +2341,18 @@ new Vue({
       this.budget_ownerPool = out;
     },
     /* 共用 lookup 一次加载 */
+    /* 年份下拉：只列库里有数据的年份（年度预算 / 预算外 / 月度明细 / 推估） */
+    fetchYearOptions: function() {
+      var self = this;
+      axios.get('/Budget6417/api/year-options/')
+        .then(function(res) {
+          var years = (res.data && res.data.years) || [];
+          if (!years.length) return;
+          self.budget_yearOptions.splice(0, self.budget_yearOptions.length);
+          years.forEach(function(y) { self.budget_yearOptions.push(y); });
+        })
+        .catch(function() {});
+    },
     fetchCommonLookups: function() {
       var self = this;
       axios.get('/Budget6417/api/machine/')
@@ -2369,7 +2417,8 @@ new Vue({
 
     /* Tab 切换懒加载 */
     onTabChange: function(tab) {
-      if (tab === 'budget' && this.budgetList.length === 0) this.budget_fetch();
+      /* ① 年度预算仅管理员可访问，普通用户切到该 tab 不发请求 */
+      if (tab === 'budget' && this.canManage && this.budgetList.length === 0) this.budget_fetch();
       if (tab === 'actual' && this.actualList.length === 0) this.actual_fetch();
       if (tab === 'exec' && this.exec_rows.length === 0) this.exec_fetch();
       if (tab === 'estimate' && this.estimate_rows.length === 0) this.estimate_fetchAll();
@@ -2478,6 +2527,8 @@ new Vue({
     },
     budget_fetch: function() {
       var self = this;
+      /* Category / 部门 / 客户 下拉数据源（编辑弹窗与搜索栏共用），首次进入时加载 */
+      if (!this.categoryOptions.length) this.budget_loadDepts();
       this.budget_loading = true;
       axios.get('/Budget6417/api/budget/', { params: this.budget_search })
         .then(function(res){ self.budgetList = res.data.results || res.data || []; })
@@ -2494,6 +2545,8 @@ new Vue({
         .then(function(res){ self.budgetOutWList = res.data.results || res.data || []; })
         .catch(function(){})
         .finally(function(){ self.budget_loadingOutW = false; });
+      /* ③ 月度推估页的「专案推估登记（T）」同源，保存/删除后一起刷新 */
+      this.estimate_fetchOut();
     },
     budget_resetSearch: function() {
       this.budget_search = { keyword: '', cust: '', type: '', dept: '', category: '', machine: '' };
@@ -2751,21 +2804,34 @@ new Vue({
         .catch(function(err) { ElementUI.Message.error((err.response && err.response.data && err.response.data.error) || '获取实际月度执行失败'); })
         .finally(function() { vm.exec_loading = false; });
     },
-    /* 当年预算编号下拉（选项来源于当年预算） */
+    /* 当年编号下拉：预算内 N ＋ 预算外专案推估登记 T ＋ 预算外 W（含历史遗留 E，如有） */
     exec_fetchBudgets: function() {
       var vm = this;
-      axios.get('/Budget6417/api/budget/', { params: { year: this.exec_search.year } })
-        .then(function(res) {
-          var list = res.data.results || res.data || [];
-          vm.exec_budgetOptions = list.map(function(b) {
-            return { no: b.no, pname: b.pname || '', cg: b.cg || '' };
-          });
-        })
-        .catch(function(err) {
-          vm.exec_budgetOptions = [];
-          ElementUI.Message.error((err.response && err.response.data && err.response.data.error)
-            || '获取当年预算编号失败（请确认当前账号有 /Budget6417 访问权限）');
-        });
+      var year = this.exec_search.year;
+      var emptyRes = { data: [] };
+      Promise.all([
+        axios.get('/Budget6417/api/budget/', { params: { year: year } }).catch(function() { return emptyRes; }),
+        axios.get('/Budget6417/api/budget-out/', { params: { year: year } }).catch(function() { return emptyRes; })
+      ]).then(function(arr) {
+        var KIND = { N: '预算内', T: '专案推估', W: '预算外', E: '推估编号' };
+        function toOpt(b) {
+          var pre = String(b.no || '').charAt(0).toUpperCase();
+          return { no: b.no, pname: b.pname || '', cg: b.cg || '', kind: KIND[pre] || '' };
+        }
+        function pick(res) { return res.data.results || res.data || []; }
+        var inner = pick(arr[0]).map(toOpt);
+        var outer = pick(arr[1]).map(toOpt);
+        var list = inner.concat(outer);
+        list.sort(function(a, b) { return String(a.no).localeCompare(String(b.no)); });
+        vm.exec_budgetOptions = list;
+        if (!list.length) {
+          ElementUI.Message.warning(year + ' 年还没有任何预算编号（预算内 / 专案推估 / 预算外）');
+        }
+      }).catch(function(err) {
+        vm.exec_budgetOptions = [];
+        ElementUI.Message.error((err.response && err.response.data && err.response.data.error)
+          || '获取当年预算编号失败（请确认当前账号有 /Budget6417 访问权限）');
+      });
     },
     exec_onYearChange: function() {
       this.exec_fetchBudgets();
@@ -2797,7 +2863,7 @@ new Vue({
           if (d.error) { ElementUI.Message.error(d.error); return; }
           ElementUI.Message.success('已生成预算外编号 ' + d.budget_no + ' 并挂接 ' + (d.updated || 0) + ' 条明细');
           vm.exec_pickVisible = false;
-          vm.exec_budgetOptions = [];
+          vm.exec_fetchBudgets();
           vm.exec_fetch();
         })
         .catch(function(err) {
@@ -2894,6 +2960,23 @@ new Vue({
         })
         .catch(function(err) { ElementUI.Message.error((err.response && err.response.data && err.response.data.error) || '获取推估数据失败'); })
         .finally(function() { vm.estimate_rowsLoading = false; });
+      this.estimate_fetchOut();
+    },
+    /* 预算外专案推估登记（T）：所有人可见，仅本人 / 管理员可改 */
+    estimate_fetchOut: function() {
+      var vm = this;
+      this.estimate_loadingOut = true;
+      axios.get('/Budget6417/api/budget-out/', { params: { prefix: 'T', year: this.estimate_year } })
+        .then(function(res) { vm.estimate_outList = res.data.results || res.data || []; })
+        .catch(function() {})
+        .finally(function() { vm.estimate_loadingOut = false; });
+    },
+    estimate_openOutList: function() {
+      this.estimate_outVisible = true;
+      this.estimate_fetchOut();
+    },
+    estimate_openOutCreate: function() {
+      this.budget_openOutEdit(null);
     },
     estimate_monthText: function(row) {
       var ms = (row && row.budget_months) || [];
@@ -2946,33 +3029,6 @@ new Vue({
           vm.estimate_fetchAll();
         })
         .catch(function() {});
-    },
-    estimate_openNoDialog: function() {
-      this.estimate_noForm = { dept: '', cat: '領用', mt: '', mg: '', cust: '', cg: '',
-                               pcode: '', pname: '', price: 0,
-                               qtys: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0,
-                                       7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0 } };
-      this.estimate_noVisible = true;
-    },
-    estimate_submitNo: function() {
-      var vm = this;
-      if (!this.estimate_noForm.dept) {
-        ElementUI.Message.warning('请选择預算部門代碼');
-        return;
-      }
-      this.estimate_noLoading = true;
-      var payload = Object.assign({ year: this.estimate_year }, this.estimate_noForm);
-      axios.post('/Budget6417/api/budget-out/create-estimate-no/', payload,
-                 { headers: { 'X-CSRFToken': this.csrfToken } })
-        .then(function(res) {
-          var d = res.data || {};
-          if (d.error) { ElementUI.Message.error(d.error); return; }
-          ElementUI.Message.success('已生成推估编号 ' + d.budget_no);
-          vm.estimate_noVisible = false;
-          vm.estimate_fetchAll();
-        })
-        .catch(function(err) { ElementUI.Message.error((err.response && err.response.data && err.response.data.error) || '创建失败'); })
-        .finally(function() { vm.estimate_noLoading = false; });
     },
 
     /* ============================================================= */
@@ -3285,6 +3341,8 @@ new Vue({
     mounted: function() {
       /* 设置 data.fetchLoaded 默认标记（避免 data 里不能初始化 this 实例）*/
       this.config_loaded = false;
+      /* 年份下拉：只列有数据的年份（可手输任意年份） */
+      this.fetchYearOptions();
       /* 加载共用 lookup（部门 / 客户 / 负责人 / Category） */
       this.fetchCommonLookups();
       /* 当年预算编号下拉（實際月度執行用） */

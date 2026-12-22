@@ -44,9 +44,9 @@ Budget6417/
 
 | # | 页面 / Tab | 路由 | 主要数据来源 | 写操作 |
 |---|---|---|---|---|
-| ① | 年度预算（预算内 N + 预算外专案推估登记 T + 预算外 W） | `/Budget6417/` tab=budget | `Budget`、`BudgetOut`、`CategoryOption`、`PersonalInfo.Departments`、`app01.UserInfo`、`Machine` | 管理员：新增/编辑/删除/Excel 上传；**普通用户：只读 N、可新增 T、只读 W** |
+| ① | 年度预算（预算内 N + 预算外专案推估登记 T + 预算外 W） | `/Budget6417/` tab=budget | `Budget`、`BudgetOut`、`CategoryOption`、`PersonalInfo.Departments`、`app01.UserInfo`、`Machine` | **仅 admin / DQA_C38_Budget6417_admin**：新增/编辑/删除/Excel 上传；其他用户仅见「无权限」提示 |
 | ② | 月度明细 | tab=actual | `ActualRow` | Excel 上传、清空当年数据（admin） |
-| ③ | 月度推估 | tab=estimate | `Budget`/`BudgetOut`（N + T/W/E）、`EstimateVersion`、`EstimateRow` | 添加/删除推估组、新增推估编号 E |
+| ③ | 月度推估 | tab=estimate | `Budget`/`BudgetOut`（N + T/W/E）、`EstimateVersion`、`EstimateRow` | 添加/删除推估组；**专案推估登记（T，弹窗）：所有用户可查看与新增，仅创建人或管理员可改删** |
 | ④ | 實際月度執行 | tab=exec | `ActualRow`（聚合）、`Budget`/`BudgetOut`（校验与负责人） | 挂接 `對應預算編號`、一键生成预算外 W 编号 |
 | ⑤ | 执行比对表 | tab=compare | `Budget`、`BudgetOut`、`ActualRow`、`EstimateRow`、`Machine`、`MatRule`、`CompareNote` | 保存差异原因等人工列 |
 | ⑥ | 费用比较 | tab=cost（PCRD3 / APRD2 / APDQA 子 tab，**APDQA = PCRD3 + APRD2 加总**） | `Budget`/`BudgetOut`、`ActualRow`、`EstimateRow`、`CustBU` | 只读 |
@@ -56,15 +56,14 @@ Budget6417/
 
 **① 年度预算**（页内三张表）
 - ① 预算内（N）、② 预算外专案推估登记（T）、③ 预算外（W，實際月度執行自动生成，只读），W 与 T 分开显示，不再混在一张表。
-- **权限分级**：
-  - `admin` / `DQA_C38_Budget6417_admin`：三张表均可新增 / 编辑 / 删除 / Excel 上传。
-  - 其他登录用户：预算内（N）与预算外（W）**只读**（可搜索、可筛选）；可**新增预算外专案推估登记（T）**，但不能编辑 / 删除已有的 T 记录（后端 `BudgetOutPermission` 校验，PUT/PATCH/DELETE 返回 403）。
+- **权限**：**仅** `admin` / `DQA_C38_Budget6417_admin` 可访问（tab 内容对其他人隐藏，显示「无权限」提示，且不发数据请求）。其他用户请到 ③ 月度推估页登记预算外专案。
 - 编号由系统生成：`N-` 预算内、`T-` 预算外专案、`W-` 執行頁生成、`E-` 推估编号；金额 = 数量 × 单价（不落库）。
 - `GET /api/budget-out/?prefix=T|W|E` 按前缀分表取数。
 - 一行 = 一条预算（`Budget` 预算内 / `BudgetOut` 预算外），12 个月数量 + 单价，金额 = 单价 × 数量（不存库）。
 - 保存时**自动生成预算编号**（见 4.1），**自动带出 Material_Group**（`mg_of(MT)`）。
 - 预算是**预算内 / 预算外完全独立**的两个表与编号池；预算外保存后仍可编辑，编辑时编号不变。
 - 负责人用穿梭框从 `app01.UserInfo` 选（显示「英文名（中文名）- 工号」），存 `owners` = 账号 JSON 数组，`owner` = 显示串。
+- **负责人在库里一律存账号（工号），前端统一显示为「英文名（工号）」**：由 `utils.owner_display()` 按 `owners` 账号数组查 `app01.UserInfo.username` 换算（映射缓存 60 秒）。序列化器 `BudgetSerializer` / `BudgetOutSerializer` 直接输出 `owner_display` 字段，③ 看板输出 `owner_display`、④ 聚合输出 `budget_owner`（显示串）、⑤ 比对输出 `owners_display`；英文名缺失或与账号相同时只显示账号，多个负责人用 `、` 连接。
 - CUST 下拉取自「现有预算 + 客户 BU 配置」去重结果，可手输新值；Category 取自 `CategoryOption`；ProjectName 一期手输（待 HC API）。
 - 新增/编辑弹窗 `append-to-body` + 延迟渲染表单，避免主表格重排卡顿。
 
@@ -80,13 +79,20 @@ Budget6417/
 - **只显示最新一次推估**（`version` 最大的版本）；历史版本仅保存在库中、页面不展示。
 - 「添加」= 一组推估：**月份 + 数量 + 專案是否取消**，编辑时按需多次添加（如 11 月 10 台、12 月 10 台 = 两组）；推估人 / 推估日期**自动取登录账号与保存时间**，无需手填。
 - 同一编号同一月份重复添加 = 覆盖该组；删除按 `EstimateRow.id`。
-- 「+ 新增推估编号」生成 `E` 编号，给「既无预算、但预计会发生」的专案用（仅管理员）。
+- 「+ 新增推估编号」已移除（生成 `E` 编号的前端入口与弹窗一并删除），无预算专案统一走「② 专案推估登记（T）」；后端 `POST /api/budget-out/create-estimate-no/` 接口保留、暂无前端调用方。
 - 权限：`admin` / `DQA_C38_Budget6417_admin`，或该编号（同 ProjectCode）的负责人。
 - **筛选**：年度（服务端）＋ 月份 / ProjectCode / 預算部門代碼 / CUST / Category（本地组合筛选，实时生效）；月份筛选命中条件 = 该月有预算数量**或**该月有推估组。控件均为**可输入下拉**，选项取自当年已用数据的去重值（`GET /api/filter-options/`）。
+- **年度下拉**：全站 6 处年份选择（① 上传年度、③ 月度推估、④ 實際月度執行、⑤ 执行比对表、⑥ 费用比较、⚙ 配置查看年度）统一由 `GET /api/year-options/` 提供选项——只列**库里真实存在数据的年份**（合并 `Budget` / `BudgetOut` / `ActualRow` / `EstimateVersion` 的 distinct year，并保证含当年），且控件为 `filterable allow-create`，可**直接输入任意年份**（不再使用写死的 2023~2029 固定区间）。
+- **② 预算外专案推估登记（T）**（顶部工具栏按钮打开**弹窗**，不占用主页面布局；替代原先在 ① 年度预算页的入口）
+  - 弹窗（`estimate_outVisible`，宽度 92%）只展示 T 编号列表，字段与年度预算②一致：預算編號 / 類別 / 預算部門代碼 / MT / MG / CUST / Category / ProjectCode / ProjectName / 單價 / 12 月数量 / 總數量 / 總金額 / 登記人。
+  - 「+ 新增专案推估登记」打开与年度预算页**同一个完整弹窗**（`budget_editDialogVisible`，`budget_isOut=true`），叠在 T 列表弹窗之上，保存后自动生成 `T-{年}-{部门}-{流水}` 并刷新列表。
+  - **编辑 / 删除权限**：管理员可改任意记录；普通用户**只能改 / 删 `created_by` 等于自己账号的记录**（后端 `BudgetOutViewSet._can_touch` 校验，越权返回 403）。`created_by` 由后端在创建时从 session 写入（迁移 `0007_budgetout_created_by`）。
+  - 由系統生成的 `W` 记录 `created_by` 为空，普通用户不可改，仅管理员可维护。
 
 **④ 實際月度執行**
 - 聚合口径：`year + month + cat + order(ProjectCode) + cost_ctr + mg + mt + pca(PCA)`，输出 数量合计 / 金额合计 / 明细行数 / 更新时间。
 - 这是**全系统唯一的人工挂接动作**：下拉选预算编号 → `update` 该分组下**全部明细行**的 `budget_no / owner_assign / assign_at`。
+- **「對應預算編號」下拉的范围 = 当年全部有效编号**，三路合并后按编号排序，选项标签带前缀类型：预算内 `N`（`GET /api/budget/?year=`）＋ 预算外专案推估登记 `T`（`GET /api/budget-out/?year=`）＋ 预算外 `W`（同接口，含历史遗留的 `E`，如有）。此前只取预算内 `N`，导致本页自动生成的 `W` 编号无法再被选中挂接，已修正。
 - **下拉里找不到对应编号时**，点「选择预算外（自动生成 W 编号）」：系统按「年份 + 實際部門代碼」生成 `W-{年}-{部门}-{流水}`，写入 `BudgetOut`（12 月数量留空、单价取该组实际加权单价、Category / ProjectName / 负责人按 ProjectCode 反查），并立即挂接该分组明细。
 - 已挂接判定：该分组所有明细的 `budget_no` **唯一**才算已挂接；出现多个编号时显示为空（冲突），更新人取组内 `owner_assign`，更新时间取 `Max(assign_at)`。
 - 权限：`admin` / `DQA_C38_Budget6417_admin`，或该专案（按预算编号、回退 ProjectCode）的预算负责人。
@@ -168,7 +174,7 @@ erDiagram
 | 表 | 说明 | 关键字段 / 约束 |
 |---|---|---|
 | `Budget` | 年度预算（预算内） | `no` 唯一；`year/dept/cust/pcode/mt` 索引；12 个月 `*_qty`；`owners` JSON；`deleted` 逻辑删除 |
-| `BudgetOut` | 预算外登记 | 同结构；`no` 前缀 `W-`；物理删除 |
+| `BudgetOut` | 预算外专案推估登记（T/W/E 同表） | 表名 `Budget6417_budgetout`；同结构于 `Budget`；`no` 前缀 `T-`（专案推估登记）/ `W-`（執行頁生成）/ `E-`（推估编号）区分；`created_by` 记创建人工号；物理删除。Admin 中显示名「预算外专案推估登记（T/W/E）」，列表带「编号类型」列 |
 | `ActualRow` | 实际月度明细（SAP 凭证） | `unique_together(mat_doc, line)`；派生 `year/month/cat/mg/mt`；挂接列 `budget_no/owner_assign/assign_at` |
 | `EstimateVersion` | 推估版本 | `unique(year, version)`；`month` 报表月；`owner` |
 | `EstimateRow` | 推估明细 | `(version, budget_no, month)` 定位；`est_qty`、`cancelled`、行级 `owner/updated_at` |
@@ -199,7 +205,7 @@ erDiagram
 | `N` | 预算内（年度预算） | `Budget` | 年度预算页新增 / Excel 上传 |
 | `T` | 预算外专案推估登记 | `BudgetOut` | 「② 预算外专案推估登记」新增 / Excel 上传 |
 | `W` | 预算外（執行頁生成） | `BudgetOut` | 「④ 實際月度執行」点「选择预算外」自动生成 |
-| `E` | 推估编号（无预算专案） | `BudgetOut` | 「③ 月度推估」点「+ 新增推估编号」 |
+| `E` | 推估编号（无预算专案） | `BudgetOut` | 后端接口 `POST /api/budget-out/create-estimate-no/`（前端入口已移除） |
 
 1. 按「年度 + 部门」独立取号，**N / T / W / E 四类各自独立流水池**（`used_seqs` 按编号前缀过滤，互不占用）。
 2. 优先复用被删除释放的**最小空号**，不足时 `MAX+1` 递补 → 流水号始终连续，不留空洞。
@@ -266,9 +272,24 @@ erDiagram
 执行率              = 实际数量 ÷ 预算数量
 推估數量 / 金額      = EstimateRow(编号, 月份) 最新版本值，未填默认 = 预算数量
 实际单价（加权）      = 实际金额 ÷ 实际数量
-量差                = 差異1數量 × 预算单价
+量差                = (实际数量 − 预算数量) × 预算单价
 價差                = 实际数量 × (实际单价 − 预算单价)
 ```
+
+**关于 `實際單價(加權) / 量差 / 價差`（客户「比对口径」sheet 未定义，为系统自定口径）**
+
+1. **實際單價（加權）不是明细行单价的平均**，而是把「该预算编号 + 该月份」下所有 `ActualRow` 的 `amount_cny` 与 `qty` 分别求和后再相除：`Σ金额 ÷ Σ数量`（`views.build_compare_rows` 中 `a_price = aa / aq`）。
+   - **汇总范围**：同一年度、同一 `ActualRow.budget_no`、同一 `month` 的**全部明细行**；不再按 `MG / MT / CUST / ProjectCode` 二次拆分，整月所有明细混在一起算一个均价。
+   - **计算顺序**：先各自加总，最后才相除，因此**数量大的明细行权重大**。
+   - 举例：某编号某月有 明细① 数量 10 / 金额 1,000（单价 100）、明细② 数量 90 / 金额 18,000（单价 200）→ `Σ数量 100`、`Σ金额 19,000` → 加权单价 **190**；若错按行单价简单平均会得 150。
+   - 退還类（6417RC）数量为负、金额为负，相除仍是正单价；数量合计为 0 时留空。
+   - 真实样例 `N-2026-KMU0BQAAA0-024` 4 月：明细 `4941016589/2` 数量 −18、金额 −11,185.61（单价 621.4228）＋ 明细 `4941017701/2` 数量 −8、金额 −4,971.38（单价 621.4225）→ Σ数量 −26、Σ金额 −16,156.99 → 加权单价 **621.4227**。
+2. **量差**用**预算单价**做价尺，衡量"数量差异折算成钱"：`(实际数量 − 预算数量) × 预算单价`。与预算单价一致的部分全部归到量差。
+3. **價差**只对"实际买贵/买便宜了多少"计价：`实际数量 × (实际加权单价 − 预算单价)`。
+4. **三者恒等**：`差異1金額 = 量差 + 價差`（代数上恒成立：`aq·ap − bq·p = (aq−bq)·p + aq·(ap−p)`），可用来交叉自检。
+5. **空值规则**：实际数量为 0 时「實際單價(加權)」「價差」留空（无价可比）；预算单价为 0 时「價差」留空、「量差」= 0，此时 `差異1金額` 等于实际金额全额（典型是**未挂接行且同 ProjectCode 找不到预算行**）。
+
+**2026 实测**（`build_compare_rows` 直算，1,494 行）：有实际数量 1,252 行、无实际 242 行；其中 505 行因预算单价为 0（未挂接且无同 ProjectCode 预算）导致「價差」为空。样例 `N-2026-KMU0BQAAA0-024` 4 月（退還）：预算数量 0 / 预算单价 2,100；实际数量 −26 / 实际金额 −16,156.99 → 加权单价 621.4227，量差 −54,600.00，價差 +38,443.01，差異1金額 −16,156.99。
 
 ### 5.3 三列枚举（只允许以下取值）
 
@@ -369,7 +390,7 @@ erDiagram
 - 预算内金额合计 **¥7,101,865.09**（264 行，单价 × 12 个月数量）；实际金额合计 **¥4,792,589.65**（13,203 条明细数量合计 1,976）。
 - 预算部门 7 个：`DXKBAQAAB0`、`KMU0BQAAA0`、`KMU0BQAAB0`、`KMU0BQAAC0`、`KMU0BQABA0`、`KMU0BQABB0`、`KMU0BQABC0`。
 - 预算 CUST 6 个：`A08 / C38AIO / C38NB / T12 / T88 / T89`；明细 PCA 7 个（多 `T88AIO / T99WS`）；ProjectCode 122 个。
-- 预算实际使用的 Category 值：`NPI / INV / OSR / SW SUS`。
+- 预算实际使用的 Category 值：`NPI / INV / OSR / SW SUS`；模型允许值（`Budget.CAT_LIST`，`BudgetOut.cg` 共用）= `NPI / INV / OSR / SW SUS / A(EVT) / B(FVT) / C(SIT)`，已覆盖前端下拉 `CategoryOption` 的全部 code。
 
 ### 8.2 物料分类规则（22 条，全部 `since_year = 2026`）
 
@@ -468,7 +489,7 @@ erDiagram
 1. **预算编号挂接率极低**：13,203 条明细仅 2 条已挂接，因此比对表 1,205 行显示为「未挂接」，推估对比、執行率等大面积为 0 / 空。
 2. **机种未接入**：`Machine`、`MachinePhase` 为空，机种在预算页仍为手输；Phase 变更自动迁移尚未生效。
 3. **ProjectName** 待 HC 系统 API，一期手输。
-4. **Category 选项与实际数据不一致**：`CategoryOption` 预设为 `A(EVT)/B(FVT)/C(SIT)/INV/OSR`，而现有预算实际使用的是 `NPI/INV/OSR/SW SUS`，需要补齐/统一。
+4. **Category 选项已与模型对齐**：`CategoryOption`（前端下拉来源）为 `A(EVT)/B(FVT)/C(SIT)/INV/OSR`，模型允许值（`Budget.CAT_LIST`，`Budget`/`BudgetOut` 共用）为 `NPI/INV/OSR/SW SUS/A(EVT)/B(FVT)/C(SIT)`，下拉中的全部 code 均可保存；`NPI/SW SUS` 仍只能手输或走 Excel 上传（未加入 `CategoryOption`）。
 5. **MG/MT 规则变更风险**：派生字段参与聚合维度，规则变更后历史明细可能重新归类，导致同组出现两个预算编号（页面已加提示，未做冻结字段/版本化）。
 6. **比对说明尚无数据**：`CompareNote` 为 0，差异原因 / 原因说明 / 改进措施等列需人工填写后才有内容（无审核环节）。
 7. **更新人/更新时间非权威记录**：来自明细行的 `owner_assign / assign_at`，同组历史不一致时取到的值不确定；无变更审计流水。

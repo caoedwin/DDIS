@@ -26,7 +26,10 @@ import json
 class Budget(models.Model):
     """年度预算行（预算内）"""
     YESNO = (('領用', '領用'), ('退還', '退還'))
-    CAT_LIST = (('NPI', 'NPI'), ('INV', 'INV'), ('OSR', 'OSR'), ('SW SUS', 'SW SUS'))
+    CAT_LIST = (
+        ('NPI', 'NPI'), ('INV', 'INV'), ('OSR', 'OSR'), ('SW SUS', 'SW SUS'),
+        ('A(EVT)', 'A（EVT）'), ('B(FVT)', 'B（FVT）'), ('C(SIT)', 'C（SIT）'),
+    )
 
     # 编码字段（保存时由系统生成）
     no = models.CharField('預算編號', max_length=40, unique=True, db_index=True)
@@ -109,7 +112,7 @@ class BudgetOut(models.Model):
     mg = models.CharField('Material_Group', max_length=6)
     mt = models.CharField('Matrial_Type', max_length=40, db_index=True)
     cust = models.CharField('CUST', max_length=20, db_index=True)
-    cg = models.CharField('Category', max_length=10)
+    cg = models.CharField('Category', max_length=10, choices=Budget.CAT_LIST)
     pcode = models.CharField('ProjectCode', max_length=30, db_index=True)
     pname = models.CharField('ProjectName', max_length=200, blank=True)
     price = models.DecimalField('單價(CNY)', max_digits=14, decimal_places=4)
@@ -129,11 +132,13 @@ class BudgetOut(models.Model):
 
     note = models.CharField('登记原因', max_length=500, blank=True, default='预算明细无对应行')
 
+    created_by = models.CharField('创建人账号', max_length=50, blank=True, default='', db_index=True,
+                                  help_text='普通用户只能编辑/删除自己新增的记录')
     created_at = models.DateTimeField('创建时间', auto_now_add=True)
     updated_at = models.DateTimeField('更新时间', auto_now=True)
 
     class Meta:
-        verbose_name = '预算外登记'
+        verbose_name = '预算外专案推估登记（T/W/E）'
         verbose_name_plural = verbose_name
 
 
