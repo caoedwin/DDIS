@@ -474,15 +474,27 @@ def config_readiness(request):
 
     items = []
 
-    # ① 部门主档（取自预算实际使用的部门代码；DDIS Departments 同步后为准）
-    depts = set(Budget.objects.filter(year=year, deleted=False)
-                .values_list('dept', flat=True).distinct())
+    # ① 部门主档（看 PersonalInfo.Departments 的当年主档，而不是看年度预算里已用到的部门）
+    from PersonalInfo.models import Departments
+    master_cnt = Departments.objects.filter(Year=str(year)).count()
+    used_depts = set(Budget.objects.filter(year=year, deleted=False)
+                     .values_list('dept', flat=True).distinct())
+    if master_cnt:
+        dept_status = 'ok'
+        dept_fix = 'PersonalInfo.Departments 已有 %d 条 %d 年度部门记录' % (master_cnt, year)
+    elif used_depts:
+        dept_status = 'warn'
+        dept_fix = ('PersonalInfo.Departments 缺 %d 年度主档（预算中已用到 %d 个部门，'
+                    '下拉将回退到最近年度主档）' % (year, len(used_depts)))
+    else:
+        dept_status = 'block'
+        dept_fix = '需先在 PersonalInfo 维护 %d 年度部门信息（当前 0 条）' % year
     items.append({
-        'key': 'dept', 'name': '%d 年度部门主档' % year, 'src': 'DDIS Departments',
-        'year': year, 'status': 'ok' if depts else 'block',
+        'key': 'dept', 'name': '%d 年度部门主档' % year, 'src': 'DDIS Departments（PersonalInfo）',
+        'year': year, 'status': dept_status,
         'impact': '预算编码第 3 段取不到值，<strong>无法生成编码</strong>；按部门归集的预算 / 比对 / 费用比较全部为空',
         'scope': '编码生成 + 全部统计',
-        'fix': '已在预算中使用 %d 个部门' % len(depts) if depts else 'PersonalInfo 上传该年度部门信息后同步',
+        'fix': dept_fix,
     })
 
     # ② 物料分类规则

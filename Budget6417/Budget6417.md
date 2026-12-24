@@ -476,7 +476,7 @@ erDiagram
 
 | 项 | 来源 | 状态判定 | 阻断范围 |
 |---|---|---|---|
-| 年度部门主档 | DDIS `PersonalInfo.Departments` | 有部门 = ok，否则 block | 编码第 3 段、全部按部门统计 |
+| 年度部门主档 | DDIS `PersonalInfo.Departments`（筛 `Year=<当年>`） | 主档有记录 = ok；主档为空但预算里已用到部门 = warn；两者皆无 = block | 编码第 3 段、全部按部门统计 |
 | 物料分类规则 | 本系统 | ≥22 ok / 有但不足 warn / 0 block | 输出 ①③④ |
 | 客户别名映射 | 本系统 | 有 ok / 无 warn | 按客户归集 |
 | 客户 BU 对应 | 本系统 | 有 ok / 无 warn | BU 汇总 |
