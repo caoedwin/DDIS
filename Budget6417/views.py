@@ -313,22 +313,31 @@ def config_import(request):
 # 下载配置导入模板（动态生成，含表头说明 + 示例数据）
 # GET /Budget6417/api/config/template/
 # ======================================================================
-def config_template_download(request):
+CONFIG_TEMPLATE_FILES = {
+    'cust-alias': 'Budget6417客户别名.xlsx',
+    'cust-bu': 'Budget6417客户部信息.xlsx',
+    'mat-rule': 'Budget6417物料分类规则.xlsx',
+}
+
+
+def config_template_download(request, kind):
+    """配置模板下载：直接下发 static/src/modelfiles 下维护的三份 Excel
+
+    GET /Budget6417/api/config/template/<cust-alias|cust-bu|mat-rule>/
+    """
     if not request.session.get('is_login', None):
         return redirect('/login/')
     if not _can_manage_budget(request):
         return redirect('/Budget6417/')
-    from io import BytesIO
-    from .config_io import generate_template
-    buf = BytesIO()
-    generate_template(buf)
-    buf.seek(0)
-    response = HttpResponse(
-        buf.getvalue(),
-        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    )
-    response['Content-Disposition'] = 'attachment; filename=budget6417_config_template.xlsx'
-    return response
+    name = CONFIG_TEMPLATE_FILES.get(kind)
+    if not name:
+        return JsonResponse({'error': '未知的模板类型：%s' % kind}, status=404)
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    path = os.path.join(root, 'static', 'src', 'modelfiles', name)
+    if not os.path.exists(path):
+        return JsonResponse({'error': '模板文件不存在：%s' % name}, status=404)
+    from django.http import FileResponse
+    return FileResponse(open(path, 'rb'), as_attachment=True, filename=name)
 
 
 # ======================================================================

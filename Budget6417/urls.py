@@ -32,7 +32,7 @@ urlpatterns = [
     # 配置数据一键导入（前端 el-upload 上传 Excel）
     path('api/config/import/', views.config_import, name='config_import'),
     # 下载配置导入模板
-    path('api/config/template/', views.config_template_download, name='config_template'),
+    path('api/config/template/<str:kind>/', views.config_template_download, name='config_template'),
     # 配置数据就绪检查（原型「数据就绪检查」）
     path('api/config/readiness/', views.config_readiness, name='config_readiness'),
     # 预算部门 / 客户下拉（部门取 PersonalInfo 当年主档，客户取已用 CUST）

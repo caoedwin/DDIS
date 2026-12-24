@@ -1117,7 +1117,7 @@
             <tr><td>ActualRow（当年全部明细）</td><td>实际数量 / 金额；只有 budget_no 能在预算表找到的明细才归到预算行</td></tr>
             <tr><td>EstimateRow（当年全部版本）</td><td>推估数量，同一单元格后版本覆盖前版本；未填推估默认按预算数量发生</td></tr>
             <tr><td>Machine / MatRule</td><td>补机种（按 ProjectCode）、补 Material_Group（按 MT）</td></tr>
-            <tr><td>CompareNote</td><td>差异原因 / 原因说明 / 改进措施 / 取消标记 / 更新人与更新时间（无需审核）</td></tr>
+            <tr><td>CompareNote</td><td>差异原因（自由文本）/ 原因说明 / 改进措施 / 更新人与更新时间（无需审核；取消标记保留历史值，不再由「填写差异原因」弹窗修改）</td></tr>
           </table>
           <p><strong>行的生成规则（两类）</strong></p>
           <ol>
@@ -1326,19 +1326,14 @@
             <span>[[ compare_form.budget_no ]]</span>
           </el-form-item>
           <el-form-item label="差異原因">
-            <el-select v-model="compare_form.diff_reason" placeholder="请选择" style="width:100%">
-              <el-option v-for="r in compare_reasonOptions" :key="r" :label="r" :value="r"></el-option>
-            </el-select>
+            <el-input v-model="compare_form.diff_reason" placeholder="请输入差异原因（自由文本）" maxlength="200"
+                      show-word-limit></el-input>
           </el-form-item>
           <el-form-item label="原因說明">
             <el-input v-model="compare_form.reason_note" type="textarea" :rows="3" placeholder="详细说明差异背景"></el-input>
           </el-form-item>
           <el-form-item label="改進措施">
             <el-input v-model="compare_form.improvement" type="textarea" :rows="3" placeholder="后续改进措施"></el-input>
-          </el-form-item>
-          <el-form-item label="取消標記">
-            <el-switch v-model="compare_form.cancelled"></el-switch>
-            <span class="sub" style="margin-left:8px">开启后该行在比对表中标记为已取消</span>
           </el-form-item>
         </el-form>
         <span slot="footer">
@@ -1515,10 +1510,14 @@
 
       <!-- 配置导入工具栏 -->
       <div class="config-toolbar" style="margin-bottom: 12px;">
-        <el-button type="primary" icon="el-icon-download" size="small" @click="config_downloadTemplate">下载导入模板</el-button>
+        <span class="sub" style="margin-right:4px;">下载模板：</span>
+        <el-button type="primary" icon="el-icon-download" size="small" @click="config_downloadTemplate('mat-rule')">物料分类规则</el-button>
+        <el-button type="primary" icon="el-icon-download" size="small" @click="config_downloadTemplate('cust-alias')">客户别名映射</el-button>
+        <el-button type="primary" icon="el-icon-download" size="small" @click="config_downloadTemplate('cust-bu')">客户 BU 对应</el-button>
         <el-upload
           action="/Budget6417/api/config/import/"
           name="file"
+          :headers="{ 'X-CSRFToken': csrfToken }"
           :show-file-list="false"
           :disabled="config_importLoading"
           :before-upload="config_beforeUpload"
@@ -2141,11 +2140,6 @@ new Vue({
       compare_editDialogVisible: false,
       compare_form: {},
       compare_summary: { time_dist: {}, qty_dist: {}, summary_dist: {} },
-      compare_reasonOptions: [
-        '需求变更', '客户取消', '项目延后', '机种切换',
-        '物料价格波动', '产能不足', '供应缺失', '良率问题',
-        '提前执行', '其他',
-      ],
 
       /* ===== Tab 5: 费用比较 (cost) ===== */
       cost_year: now.getFullYear(),
@@ -3298,8 +3292,8 @@ new Vue({
         .then(function(res) { ElementUI.Message.success('同步完成，新增 ' + (res.data.created || 0) + ' 条'); self.config_fetchTab('machine'); })
         .catch(function(err) { ElementUI.Message.error((err.response && err.response.data && err.response.data.error) || '同步失败'); });
     },
-    config_downloadTemplate: function() {
-      window.open('/Budget6417/api/config/template/');
+    config_downloadTemplate: function(kind) {
+      window.open('/Budget6417/api/config/template/' + kind + '/');
     },
     config_beforeUpload: function(file) {
       var isExcel = file.name.toLowerCase().endsWith('.xlsx') || file.name.toLowerCase().endsWith('.xls');

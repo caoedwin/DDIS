@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>6417 领退预算管理系统 · 用户手册（SOP）</title>
+<style>
+  :root { --main:#409EFF; --line:#e4e7ed; --muted:#909399; --warn:#E6A23C; --danger:#F56C6C; --ok:#67C23A; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:28px 32px 60px; font:14px/1.75 "Microsoft YaHei","PingFang SC",Arial,sans-serif; color:#303133; background:#fff; max-width:1080px; }
+  h1 { font-size:24px; margin:0 0 6px; }
+  h2 { font-size:18px; margin:34px 0 12px; padding-left:10px; border-left:4px solid var(--main); }
+  h3 { font-size:15px; margin:22px 0 8px; }
+  .sub { color:var(--muted); font-size:12.5px; }
+  table { border-collapse:collapse; width:100%; margin:10px 0 14px; font-size:13px; }
+  th,td { border:1px solid var(--line); padding:6px 9px; text-align:left; vertical-align:top; }
+  th { background:#f5f7fa; font-weight:600; }
+  code { background:#f2f3f5; padding:1px 5px; border-radius:3px; font-family:Consolas,monospace; font-size:12.5px; }
+  .box { border:1px solid var(--line); border-radius:6px; padding:10px 14px; margin:12px 0; background:#fafcff; }
+  .box.warn { border-color:#f3d19e; background:#fdf6ec; }
+  .box.ok { border-color:#c2e7b0; background:#f0f9eb; }
+  figure { margin:14px 0 18px; }
+  figure img { width:100%; border:1px solid var(--line); border-radius:6px; display:block; }
+  figcaption { color:var(--muted); font-size:12.5px; margin-top:6px; }
+  ol,ul { padding-left:22px; margin:8px 0; }
+  li { margin:3px 0; }
+  .tag { display:inline-block; padding:0 8px; border-radius:10px; font-size:12px; color:#fff; background:var(--main); margin-right:6px; }
+  .tag.a { background:var(--warn); }
+  .tag.n { background:var(--ok); }
+  .steps li { margin:6px 0; }
+  .toc { columns:2; font-size:13px; }
+  hr { border:none; border-top:1px solid var(--line); margin:28px 0; }
+  @media print { body { padding:0; max-width:none; } h2 { page-break-after:avoid; } figure { page-break-inside:avoid; } }
+</style>
+</head>
+<body>
+
+<h1>6417 领退预算管理系统 · 用户手册（SOP）</h1>
+<div class="sub">适用页面：导航 → DepartmentManage → <b>Budget6417</b>（C38 入口）→ 或直接访问 <code>/Budget6417/</code>　|　版本：2026-12　|　文中截图为真实系统界面</div>
+
+<div class="box">
+  <b>一句话理解这个系统：</b>先有「预算」，再有「实际发生」，中间的差额用「推估」补上，最后自动生成「比对表」和「费用比较」。
+  全系统只有 <b>1 个人工动作</b>：把实际发生的行 <b>挂接到预算编号</b>（在「④ 實際月度執行」页）。
+</div>
+
+<h2>0. 通用说明</h2>
+
+<h3>页面结构</h3>
+<p>一个页面里用 7 个标签页切换，不需要来回跳菜单：① 年度预算　② 月度明细　③ 月度推估　④ 實際月度執行　⑤ 执行比对表　⑥ 费用比较　⚙ 配置</p>
+
+<h3>预算编号规则（4 类，各自独立流水）</h3>
+<table>
+<tr><th style="width:70px">前缀</th><th style="width:150px">含义</th><th style="width:130px">谁生成</th><th>说明</th></tr>
+<tr><td><code>N</code></td><td>预算内</td><td>管理员新增 / Excel 上传</td><td>年度预算的正式编号</td></tr>
+<tr><td><code>T</code></td><td>预算外专案推估登记</td><td>所有用户可登记</td><td>没做预算但预计会发生的专案，在 ③ 页登记</td></tr>
+<tr><td><code>W</code></td><td>预算外</td><td>④ 页「选择预算外」自动生成</td><td>执行时发现没有对应预算，临时开号</td></tr>
+<tr><td><code>E</code></td><td>推估编号</td><td>（入口已停用）</td><td>历史数据仍在，只读</td></tr>
+</table>
+<p class="sub">格式：<code>前缀-年度-部门代码-3位流水</code>，例如 <code>N-2026-KMU0BQAAA0-001</code>。编号由系统生成，不用手写。</p>
+
+<h3>其他</h3>
+<ul>
+  <li><b>年度下拉</b>只列出库里已有数据的年份，也可以直接输入任意年份。</li>
+  <li>负责人一律显示为 <b>英文名（工号）</b>，例如 <code>Edwin（C1010S3）</code>。</li>
+  <li>右上角可切换 <b>深色 / 浅色</b>主题。</li>
+  <li>页面顶部蓝色的 <b>「本页说明」</b>可点开/收起，里面有当前页的口径说明。</li>
+</ul>
+
+<hr>
+
+<h2>1. 普通用户（日常 4 步）</h2>
+
+<div class="box ok"><span class="tag n">权限</span>普通用户：③ 月度推估可登记 <code>T</code> 编号并填推估（<b>只能改自己登记的</b>），④ 可挂接本人负责的专案，⑤⑥ 只读，① ② ⚙ 无权限。</div>
+
+<h3>步骤 1｜登记预算外专案（预计会发生、但没有预算）</h3>
+<ol class="steps">
+  <li>进入 <b>③ 月度推估</b>，点右上角 <b>「② 专案推估登记（T）」</b>，弹出 T 编号列表（不影响主页面布局）。</li>
+  <li>点 <b>「+ 新增专案推估登记」</b>，填写：類別、預算部門代碼、Matrial_Type、CUST、Category、ProjectCode、ProjectName、單價、12 个月数量。</li>
+  <li>保存 → 系统自动生成 <code>T-年度-部门-流水</code>。自己登记的行可以编辑 / 删除，别人的只能看。</li>
+</ol>
+<figure>
+  <img src="sop_img/12-user-t-dialog.png" alt="T 编号列表弹窗">
+  <figcaption>③ 月度推估 →「② 专案推估登记（T）」弹窗：上方是全部 T 编号，下方可编辑自己登记的行</figcaption>
+</figure>
+<figure>
+  <img src="sop_img/13-user-t-add.png" alt="新增专案推估登记">
+  <figcaption>新增专案推估登记：栏位与年度预算一致，含 12 个月数量与单价；金额 = 数量 × 单价（自动算）</figcaption>
+</figure>
+
+<h3>步骤 2｜填月度推估（每月一次）</h3>
+<ol class="steps">
+  <li>在 <b>③ 月度推估</b> 主表格找到编号（可按月份 / ProjectCode / 部門代碼 / CUST / Category 组合筛选）。</li>
+  <li>点该行的 <b>「添加」</b>：选 <b>月份 + 数量 + 專案是否取消</b>；同一个月填多次 = 覆盖，不同月份可重复添加。</li>
+  <li>推估人与推估日期自动取登录账号与保存时间，不用手填。</li>
+</ol>
+<figure>
+  <img src="sop_img/11-user-estimate.png" alt="月度推估页面">
+  <figcaption>③ 月度推估：一行 = 一个编号（预算内 N ＋ 推估 T ＋ 预算外 W），展开行可看该编号的推估组</figcaption>
+</figure>
+
+<h3>步骤 3｜把实际发生的行挂到预算编号上（核心动作）</h3>
+<ol class="steps">
+  <li>进入 <b>④ 實際月度執行</b>，用年度 / 月份 / ProjectCode / CUST / 部門代碼 筛出要处理的组。</li>
+  <li>点 <b>「选择预算编号」</b>，下拉里包含 <b>全部预算内 N ＋ 专案推估 T ＋ 预算外 W</b>，可输入关键字搜索。</li>
+  <li>找不到合适的编号 → 点 <b>「选择预算外（自动生成 W 编号）」</b>，系统按「年度 + 實際部門代碼」开一个 <code>W</code> 号并立即挂接。</li>
+  <li>保存后该组所有明细行都会写入编号、负责人、挂接时间。</li>
+</ol>
+<figure>
+  <img src="sop_img/09-user-exec.png" alt="實際月度執行">
+  <figcaption>④ 實際月度執行：一行 = 一组明细的聚合（類別/年度/月份/ProjectCode/部門/MG/MT/CUST），在这里挂接预算编号</figcaption>
+</figure>
+
+<h3>步骤 4｜看结果</h3>
+<ul>
+  <li><b>⑤ 执行比对表</b>：预算 vs 实际 vs 推估，自动算差異、执行率、量差、價差；差异原因等人工列可填写保存。</li>
+  <li><b>⑥ 费用比较</b>：按 BU / 客户 / 部门 / 月份汇总，PCRD3、APRD2 两个口径，<b>APDQA = 两者加总</b>。</li>
+</ul>
+
+<div class="box warn"><b>注意：</b>① 年度预算页普通用户看不到（显示「无权限」提示），这是正常的；预算外专案请走上面的步骤 1。</div>
+<figure>
+  <img src="sop_img/10-user-budget-noperm.png" alt="年度预算无权限提示">
+  <figcaption>普通用户点 ① 年度预算时看到的提示（不报错，也不需要操作）</figcaption>
+</figure>
+
+<hr>
+
+<h2>2. 管理员（admin / DQA_C38_Budget6417_admin）</h2>
+
+<div class="box ok"><span class="tag a">权限</span>管理员可用全部 7 个标签页，并额外负责：① 年度预算维护、② 月度明细上传、⚙ 配置维护。</div>
+
+<h3>步骤 1｜维护年度预算（① 年度预算）</h3>
+<ol class="steps">
+  <li>点 <b>「新增预算」</b>逐笔录入；或点 <b>「Excel 上传」</b>批量导入（先点「下载模板」）。</li>
+  <li>必填：類別（領用 / 退還）、預算部門代碼、Matrial_Type、CUST、Category、ProjectCode、單價、12 个月数量。<b>退还行数量填负数</b>。</li>
+  <li>Material_Group 由 Matrial_Type 自动带出；负责人用穿梭框从人员主档选。</li>
+  <li>保存后系统自动生成 <code>N</code> 编号；编号一旦生成，编辑时不会变。</li>
+</ol>
+<figure>
+  <img src="sop_img/01-admin-budget.png" alt="年度预算页">
+  <figcaption>① 年度预算：三张表 —— 预算内（N）、预算外专案推估登记（T）、预算外（W，只读）</figcaption>
+</figure>
+<figure>
+  <img src="sop_img/02-admin-budget-add.png" alt="新增预算弹窗">
+  <figcaption>新增 / 编辑预算弹窗：12 个月数量 + 单月金额自动计算，底部显示总金额</figcaption>
+</figure>
+
+<h3>步骤 2｜上传月度明细（② 月度明细）</h3>
+<ol class="steps">
+  <li>点 <b>「Excel 上传」</b>，上传 SAP 导出的 22 列明细（模板可下载）。</li>
+  <li>系统按 <code>Mat.Doc + Line</code> 去重，<b>只新增不覆盖</b>，重复行自动跳过。</li>
+  <li>上传后自动派生：年度/月份（Post date）、類別（G/L Acct：6417T=領用、6417RC=退還）、Material_Group / Matrial_Type（按物料分类规则匹配）。</li>
+</ol>
+<figure>
+  <img src="sop_img/03-admin-actual.png" alt="月度明细页">
+  <figcaption>② 月度明细：默认展示当年全部月份，可分页、按匹配状态/关键词筛选</figcaption>
+</figure>
+
+<h3>步骤 3｜维护配置（⚙ 配置，只对管理员开放）</h3>
+<p>8 个子 tab：预算编码规则（只读）· 物料分类规则 · 客户别名映射 · 客户 BU 对应 · 机种同步 · Category 类别 · 部门与厂区（只读）· 配置变更历史（只读）。</p>
+<ol class="steps">
+  <li>先看顶部 <b>数据就绪检查</b>，出现 <span style="color:#F56C6C">block</span> 项先补齐（部门主档、物料规则等）。</li>
+  <li><b>物料分类规则</b>决定 MG / MT 如何派生：<b>规则变更只影响之后上传的明细</b>，已入库数据不会被改写；每次改动都会记进「配置变更历史」。</li>
+  <li>支持 Excel 一键导入（幂等，重复导入不会产生重复数据）。</li>
+</ol>
+<figure>
+  <img src="sop_img/08-admin-config.png" alt="配置页">
+  <figcaption>⚙ 配置：每个子 tab 顶部都有黄色提示条，说明该配置的作用与影响范围</figcaption>
+</figure>
+
+<h3>步骤 4｜复核结果（⑤ 执行比对表 / ⑥ 费用比较）</h3>
+<ul>
+  <li>⑤ 按 年度 / 月份 / 預算編號 / ProjectCode / CUST / 類別 / 机种 筛选，勾「只看有差异」快速定位问题行；<b>差異原因 / 原因說明 / 改進措施</b> 可直接编辑保存。</li>
+  <li>⑥ 判断执行率与偏差，APDQA tab 是 PCRD3 + APRD2 的加总，当月列高亮显示。</li>
+</ul>
+<figure>
+  <img src="sop_img/06-admin-compare.png" alt="执行比对表">
+  <figcaption>⑤ 执行比对表：预算 / 实际 / 推估 / 差異 / 执行率 / 量差 / 價差，人工列可保存</figcaption>
+</figure>
+<figure>
+  <img src="sop_img/07-admin-cost.png" alt="费用比较">
+  <figcaption>⑥ 费用比较：BU 月度 4 项指标（预算 A / 实际 B / 推估 C / 差異 D），当月列高亮</figcaption>
+</figure>
+
+<h3>步骤 5｜作废编号（D 号机制）</h3>
+<div class="box warn">
+作废某条预算后，编号会改成 <code>D{id}-原编号</code> 保留历史，流水号同时释放给后续使用。
+<b>注意：</b>作废后原来挂在该编号下的明细会显示「未挂接」，需要到 ④ 页重新挂到新编号上。
+</div>
+
+<hr>
+
+<h2>3. 常见问题</h2>
+<table>
+<tr><th style="width:230px">现象</th><th>处理方式</th></tr>
+<tr><td>① 年度预算显示「无权限」</td><td>正常。普通用户不开放此页，预算外专案请到 ③ 月度推估登记 T 编号。</td></tr>
+<tr><td>④ 页下拉里找不到要的编号</td><td>先确认编号前缀（N/T/W）；确实没有就点「选择预算外（自动生成 W）」，系统会开新号并挂接。</td></tr>
+<tr><td>某个编号显示「已作廢」</td><td>该编号已被作废并改成 D 号，重新挂到有效编号上即可。</td></tr>
+<tr><td>明细的 Material_Group / Matrial_Type 为空</td><td>物料分类规则没覆盖到，管理员到 ⚙ 配置补充规则；规则变更只影响之后上传的数据。</td></tr>
+<tr><td>推估页面看不到某些编号</td><td>推估页只显示「最新一次推估」的结果，历史版本只保存不展示；编号本身没有预算也没有推估时不会出现。</td></tr>
+<tr><td>月份的列名高亮</td><td>表示当前月份（如 12 月），方便对当月数据。</td></tr>
+<tr><td>数据没刷新</td><td>点该页右上角的「刷新」；筛选条件改动后记得重新搜索。</td></tr>
+</table>
+
+<hr>
+<div class="sub">需要更详细的字段口径、数据来源与算法说明，请查阅同目录下的技术文档 <code>Budget6417.md</code>。</div>
+
+</body>
+</html>

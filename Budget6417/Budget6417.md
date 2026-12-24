@@ -127,7 +127,7 @@ Budget6417/
 
 **⑤ 执行比对表**（详见第 5 节口径）
 - 不落库，实时聚合；两类行：预算行（编号+月份）、未挂接行（月份+类别+部门+MG+MT+CUST+ProjectCode）。
-- 人工列（差异原因 / 原因说明 / 改进措施 / 取消标记 / 更新人）存 `CompareNote`，用 `row_key` 定位。
+- 人工列（差异原因 / 原因说明 / 改进措施 / 更新人）存 `CompareNote`，用 `row_key` 定位。**差异原因为自由文本输入**（不再用固定下拉）；「取消标记」字段仍在库中保留历史值，但已从「填写差异原因」弹窗移除，不再由页面修改。
 - **預算負責人列显示「英文名（账号）」**（后端 `owners_display`，按 `app01.UserInfo.username` 映射；英文名与账号相同时只显示账号）。
 - **筛选**：年度 / 月份 / 預算編號 / ProjectCode / CUST / 類別 / 机种 / 對比_匯總說明 / 只看有差异，均可组合（`year`、`month`、`budget_no`、`pcode`、`cust`、`type`、`machine`、`summary_desc`、`only_diff`）；其中預算編號 / ProjectCode / CUST / 類別为**可输入下拉**，选项取自当年已用数据去重值（`GET /api/filter-options/`）。
 - 本地分页（默认 100 行/页），后端只投递必要字段。
@@ -152,7 +152,7 @@ Budget6417/
 7. 部门与厂区（只读，来自 `PersonalInfo.Departments`）
 8. 配置变更历史（`ConfigLog`，只读）
 
-配置页还包含：**数据就绪检查**（5 项，`ok / warn / block`）、**配置模板下载**、**Excel 一键导入**（幂等）。
+配置页还包含：**数据就绪检查**（5 项，`ok / warn / block`）、**配置模板下载**（三个独立按钮：物料分类规则 / 客户别名映射 / 客户 BU 对应，直接下发 `static/src/modelfiles/` 下维护的原文件）、**Excel 一键导入**（幂等；sheet 名不规范时按表头识别）。
 
 ---
 
@@ -301,7 +301,7 @@ erDiagram
 
 ### 5.4 人工列
 
-`差異原因 / 原因說明 / 改進措施 / 取消標記` 存 `CompareNote`，主键 `row_key` = MD5(年度+预算编号+月份+类别+部门+MG+MT+CUST+ProjectCode)。保存接口 `POST /api/compare-note/save/`，`updated_by` 取登录账号，`updated_at` 自动维护；**不做审核流程**（`audit_status` 字段已于 0006 迁移删除）。
+`差異原因 / 原因說明 / 改進措施` 存 `CompareNote`（差異原因為自由文本，`取消標記` 保留历史值、页面不再编辑），主键 `row_key` = MD5(年度+预算编号+月份+类别+部门+MG+MT+CUST+ProjectCode)。保存接口 `POST /api/compare-note/save/`，`updated_by` 取登录账号，`updated_at` 自动维护；**不做审核流程**（`audit_status` 字段已于 0006 迁移删除）。
 
 ---
 
@@ -338,7 +338,7 @@ erDiagram
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | POST | `/api/config/import/` | 配置 Excel 一键导入（幂等） |
-| GET | `/api/config/template/` | 下载配置导入模板（动态生成） |
+| GET | `/api/config/template/<kind>/` | 下载配置导入模板，`kind` = `mat-rule`（物料分类规则）/ `cust-alias`（客户别名映射）/ `cust-bu`（客户 BU 对应），直接下发 `static/src/modelfiles/Budget6417物料分类规则.xlsx`、`Budget6417客户别名.xlsx`、`Budget6417客户部信息.xlsx` |
 | GET | `/api/config/readiness/` | 配置就绪检查（5 项） |
 | GET | `/api/config/options/` | 部门 / 客户 / Category / 负责人账号下拉 |
 | POST | `/api/compare-note/save/` | 保存比对说明人工列 |
