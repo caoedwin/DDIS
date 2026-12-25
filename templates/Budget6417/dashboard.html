@@ -270,9 +270,12 @@
       <el-card class="table-card" shadow="hover">
         <div class="card-header">
           <h3>① 年度预算（預算內）</h3>
-          <el-tag>共 [[ budgetList.length ]] 條</el-tag>
+          <div>
+            <el-tag>共 [[ budgetList.length ]] 條</el-tag>
+            <el-button plain size="small" icon="el-icon-download" @click="export_budgetFile('in')">导出 Excel</el-button>
+          </div>
         </div>
-        <el-table :data="budgetList" border stripe size="small" v-loading="budget_loading" height="560" @selection-change="budget_handleSelection">
+        <el-table ref="budgetTableMain" :data="budgetList" border stripe size="small" v-loading="budget_loading" height="560" @selection-change="budget_handleSelection">
           <el-table-column type="selection" width="45"></el-table-column>
           <el-table-column label="預算編號" prop="no" width="150">
             <template slot-scope="scope">
@@ -374,9 +377,10 @@
       <el-card class="table-card out-table" shadow="hover">
         <div class="card-header">
           <h3>② 预算外专案推估登记（預算外，编号 T 开头）</h3>
+          <el-button plain size="small" icon="el-icon-download" @click="export_budgetFile('t')">导出 Excel</el-button>
           <el-button type="success" size="small" icon="el-icon-plus" @click="budget_openOutEdit(null)">+ 新增预算外专案</el-button>
         </div>
-        <el-table :data="budgetOutList" border stripe size="small" v-loading="budget_loadingOut" height="300">
+        <el-table ref="budgetTableOut" :data="budgetOutList" border stripe size="small" v-loading="budget_loadingOut" height="300">
           <el-table-column label="預算編號" prop="no" width="150" fixed></el-table-column>          <el-table-column label="類別" prop="cat" width="80"></el-table-column>
           <el-table-column label="預算部門代碼" prop="dept" width="110"></el-table-column>
           <el-table-column label="預算負責人" prop="owners" width="180">
@@ -415,9 +419,12 @@
       <el-card class="table-card out-table" shadow="hover">
         <div class="card-header">
           <h3>③ 预算外（實際月度執行自動生成，编号 W 开头）</h3>
-          <el-tag>共 [[ budgetOutWList.length ]] 條 · 只读</el-tag>
+          <div>
+            <el-tag>共 [[ budgetOutWList.length ]] 條 · 只读</el-tag>
+            <el-button plain size="small" icon="el-icon-download" @click="export_budgetFile('w')">导出 Excel</el-button>
+          </div>
         </div>
-        <el-table :data="budgetOutWList" border stripe size="small" v-loading="budget_loadingOutW" height="240"
+        <el-table ref="budgetTableOutW" :data="budgetOutWList" border stripe size="small" v-loading="budget_loadingOutW" height="240"
                   empty-text="還沒有自動生成的預算外編號（在「實際月度執行」頁找不到對應編號時點「選擇預算外」即生成）">
           <el-table-column label="預算編號" prop="no" width="150" fixed></el-table-column>
           <el-table-column label="類別" prop="cat" width="80"></el-table-column>
@@ -631,7 +638,7 @@
         <el-button type="primary" size="small" icon="el-icon-search" @click="actual_searchNow">搜索</el-button>
         <el-button size="small" icon="el-icon-refresh" @click="actual_resetSearch">重置</el-button>
         <div style="flex:1"></div>
-        <el-button size="small" icon="el-icon-download" @click="actual_exportData">导出</el-button>
+        <el-button plain size="small" icon="el-icon-download" @click="export_actualFile">导出 Excel</el-button>
         <el-button size="small" icon="el-icon-document" @click="actual_downloadTemplate">下载模板</el-button>
         <el-button size="small" icon="el-icon-upload2" @click="actual_uploadDialogVisible = true">Excel 上传</el-button>
         <el-button v-if="isAdmin" type="danger" size="small" icon="el-icon-delete"
@@ -641,6 +648,7 @@
       <div class="table-tip">⚠️ 红色高亮为未匹配预算编号的记录；每行可点「挂接预算编号」关联到预算表。<strong>默认显示当年全部月份</strong>（服务端分页，每页 200 条），可按月份/条件筛选</div>
 
       <el-table
+        ref="actualTable"
         :data="actualList"
         border stripe size="small" v-loading="actual_loading" height="600"
         :row-class-name="actual_rowClassName">
@@ -767,6 +775,8 @@
         <div slot="header">
           <span>预估明细 · 一行 = 一个编号（预算内 N ＋ 预算外 T/W ＋ 推估编号 E） · 右侧「添加」按月份追加一组（月份 / 数量 / 是否取消），<strong>推估人与推估日期自动取登录账号与保存时间</strong> · 同一编号同一月份重复添加会覆盖该组</span>
           <span class="sub" style="margin-left:8px;">共 [[ estimate_filteredRows.length ]] / [[ estimate_rows.length ]] 个编号</span>
+          <el-button plain size="small" icon="el-icon-download" style="float:right;"
+                     @click="export_tableByRef('estimateTable', '推估主表-' + estimate_year + '-' + export_stamp() + '.xlsx', '推估主表', estimate_filteredRows)">导出 Excel</el-button>
         </div>
         <el-table ref="estimateTable" :data="estimate_pageRows" border stripe size="small" v-loading="estimate_rowsLoading" height="600"
                   row-key="budget_no" empty-text="当前年度没有编号数据">
@@ -887,8 +897,9 @@
           <span class="sub">所有用户可查看全部登记；只能编辑 / 删除自己新增的记录（管理员可改任意记录）</span>
           <el-button type="primary" size="small" icon="el-icon-plus" @click="estimate_openOutCreate">+ 新增专案推估登记</el-button>
           <el-button size="small" icon="el-icon-refresh" @click="estimate_fetchOut">刷新</el-button>
+          <el-button plain size="small" icon="el-icon-download" @click="export_budgetFile('t', '-T')">导出 Excel</el-button>
         </div>
-        <el-table :data="estimate_outList" border stripe size="small" v-loading="estimate_loadingOut" height="420"
+        <el-table ref="estimateOutTable" :data="estimate_outList" border stripe size="small" v-loading="estimate_loadingOut" height="420"
                   empty-text="还没有预算外专案推估登记">
           <el-table-column label="預算編號" prop="no" width="180" fixed></el-table-column>
           <el-table-column label="類別" prop="cat" width="80"></el-table-column>
@@ -987,7 +998,8 @@
           </div>
           <div class="proto-card-actions">
             <el-button size="small" icon="el-icon-refresh" @click="exec_fetch">刷新</el-button>
-            <el-button size="small" icon="el-icon-download" @click="exec_exportData">导出</el-button>
+            <el-button plain size="small" icon="el-icon-download"
+                       @click="export_tableByRef('execTable', '實際月度執行-' + exec_search.year + '-' + export_stamp() + '.xlsx', '實際月度執行', exec_rows)">导出 Excel</el-button>
           </div>
         </div>
         <div class="tab-toolbar toolbar-spread">
@@ -1184,7 +1196,8 @@
         <el-button type="primary" size="small" icon="el-icon-search" @click="compare_fetch">搜索</el-button>
         <el-button size="small" icon="el-icon-refresh" @click="compare_resetSearch">重置</el-button>
         <div style="flex:1"></div>
-        <el-button size="small" icon="el-icon-download" @click="compare_exportData">导出</el-button>
+        <el-button plain size="small" icon="el-icon-download"
+                   @click="export_tableByRef('compareTable', '执行比对表-' + compare_search.year + '-' + export_stamp() + '.xlsx', '执行比对表', compareList)">导出 Excel</el-button>
       </div>
 
       <!-- 汇总卡 -->
@@ -1358,14 +1371,15 @@
         <el-tag size="small">数据来源 /Budget6417/api/cost/</el-tag>
         <div style="flex:1"></div>
         <el-button size="small" icon="el-icon-refresh" @click="cost_fetch">刷新</el-button>
-        <el-button size="small" icon="el-icon-download" @click="cost_exportData">导出</el-button>
+        <el-button plain size="small" icon="el-icon-download"
+                   @click="export_tableByRef('costTable', '费用比较-' + cost_year + '-' + export_stamp() + '.xlsx', '费用比较')">导出 Excel</el-button>
       </div>
 
       <!-- 主费用比较 -->
       <el-card shadow="hover" v-loading="cost_loading">
         <div slot="header" class="section-title" style="margin:0;">客户 × 部门 × 三种金额对比</div>
 
-        <el-table :data="costList" border stripe size="small" height="560">
+        <el-table ref="costTable" :data="costList" border stripe size="small" height="560">
           <!-- 客户+部门 固定列 -->
           <el-table-column label="客戶" prop="cust" width="110" fixed></el-table-column>
           <el-table-column label="部門" prop="dept" width="110" fixed></el-table-column>
@@ -1450,6 +1464,8 @@
       <!-- BU 汇总段 -->
       <el-card shadow="hover" v-loading="cost_buLoading" class="bu-section" style="margin-top:16px;">
         <div slot="header" class="section-title" style="margin:0;">BU 月度费用比较（按「費用比較1」口径）
+          <el-button plain size="small" icon="el-icon-download" style="float:right; font-weight:normal;"
+                     @click="export_tableByRef('costBuSumTable', 'BU月度汇总-' + cost_year + '-' + export_stamp() + '.xlsx', 'BU月度汇总')">导出 Excel</el-button>
           <div class="sub" style="font-weight:normal;font-size:12px;margin-top:4px;">BU 归属取自「配置 → 客户 BU 对应」，预算侧 CUST 先经「客户别名映射」换算成明细侧 PCA。上表为 BU 月度 4 项指标（預算 A / 實際 B / 推估 C / 差異 D=B+C−A），下表按「客戶 + 部門代碼」展开；<span class="cur-month-head-text">当月列名已高亮</span></div>
         </div>
         <el-tabs v-model="cost_activeBU">
@@ -1459,7 +1475,7 @@
             </div>
 
             <!-- ① BU 月度汇总：預算 / 實際 / 推估 / 差異 -->
-            <el-table :data="cost_buSummary" border size="small" class="bu-sum-table">
+            <el-table ref="costBuSumTable" :data="cost_buSummary" border size="small" class="bu-sum-table">
               <el-table-column label="指標" prop="label" width="140" fixed></el-table-column>
               <el-table-column v-for="m in cost_months" :key="'sum-' + m" :label="m + '月'" width="110" align="right"
                                :label-class-name="m === cost_currentMonth ? 'cur-month-head' : ''">
@@ -1479,8 +1495,10 @@
                 <el-radio-button label="diff">差異 (D=B+C−A)</el-radio-button>
               </el-radio-group>
               <span class="sub">推估仅填「该月尚无实际发生」的月份</span>
+              <el-button plain size="small" icon="el-icon-download"
+                         @click="export_tableByRef('costBuRowTable', 'BU月度明细-' + cost_year + '-' + export_stamp() + '.xlsx', 'BU月度明细')">导出 Excel</el-button>
             </div>
-            <el-table :data="cost_buRows" border stripe size="small" height="420" :row-class-name="cost_buRowClass" empty-text="该 BU 暂无数据">
+            <el-table ref="costBuRowTable" :data="cost_buRows" border stripe size="small" height="420" :row-class-name="cost_buRowClass" empty-text="该 BU 暂无数据">
               <el-table-column label="客戶" prop="cust" width="120" fixed></el-table-column>
               <el-table-column label="部門代碼" width="140" fixed>
                 <template slot-scope="scope">
@@ -1662,8 +1680,9 @@
             <el-input v-model="matRuleFilter" placeholder="搜索 MT/MG/规则对象" clearable size="small"></el-input>
             <div style="flex:1"></div>
             <el-button type="primary" size="small" icon="el-icon-plus" @click="config_openEditMatRule(null)">新增规则</el-button>
+            <el-button plain size="small" icon="el-icon-download" @click="export_matRuleFile">导出 Excel</el-button>
           </div>
-          <el-table :data="config_filteredMatRule" border stripe size="small" v-loading="config_loadingMatRule" height="420">
+          <el-table ref="cfgMatRuleTable" :data="config_filteredMatRule" border stripe size="small" v-loading="config_loadingMatRule" height="420">
             <el-table-column label="优先级" prop="priority" width="80" align="right"></el-table-column>
             <el-table-column label="规则对象" prop="obj" width="130"></el-table-column>
             <el-table-column label="匹配方式" prop="how" width="110"></el-table-column>
@@ -1690,8 +1709,9 @@
             <el-input v-model="custAliasFilter" placeholder="搜索别名/标准名" clearable size="small"></el-input>
             <div style="flex:1"></div>
             <el-button type="primary" size="small" icon="el-icon-plus" @click="config_openEditCustAlias(null)">新增映射</el-button>
+            <el-button plain size="small" icon="el-icon-download" @click="export_custAliasFile">导出 Excel</el-button>
           </div>
-          <el-table :data="config_filteredCustAlias" border stripe size="small" v-loading="config_loadingCustAlias" height="420">
+          <el-table ref="cfgCustAliasTable" :data="config_filteredCustAlias" border stripe size="small" v-loading="config_loadingCustAlias" height="420">
             <el-table-column label="预算侧 CUST" prop="budget_cust" width="160"></el-table-column>
             <el-table-column label="明细侧 PCA" prop="actual_pca" width="160"></el-table-column>
             <el-table-column label="标准客户码" prop="std_cust" width="130"></el-table-column>
@@ -1713,8 +1733,9 @@
             <el-input v-model="custBUFilter" placeholder="搜索客户/BU" clearable size="small"></el-input>
             <div style="flex:1"></div>
             <el-button type="primary" size="small" icon="el-icon-plus" @click="config_openEditCustBU(null)">新增映射</el-button>
+            <el-button plain size="small" icon="el-icon-download" @click="export_custBUFile">导出 Excel</el-button>
           </div>
-          <el-table :data="config_filteredCustBU" border stripe size="small" v-loading="config_loadingCustBU" height="420">
+          <el-table ref="cfgCustBUTable" :data="config_filteredCustBU" border stripe size="small" v-loading="config_loadingCustBU" height="420">
             <el-table-column label="客户别" prop="customer" width="180"></el-table-column>
             <el-table-column label="BU" prop="bu" width="130"></el-table-column>
             <el-table-column label="标准客户码" prop="std_customer" width="150"></el-table-column>
@@ -1736,8 +1757,10 @@
             <div style="flex:1"></div>
             <el-button type="warning" size="small" icon="el-icon-refresh" @click="config_syncMachine">从 DDIS 同步</el-button>
             <el-button type="primary" size="small" icon="el-icon-plus" @click="config_openEditMachine(null)">新增机种</el-button>
+            <el-button plain size="small" icon="el-icon-download"
+                       @click="export_tableByRef('cfgMachineTable', '机种-' + config_readinessYear + '-' + export_stamp() + '.xlsx', '机种')">导出 Excel</el-button>
           </div>
-          <el-table :data="config_filteredMachine" border stripe size="small" v-loading="config_loadingMachine" height="420">
+          <el-table ref="cfgMachineTable" :data="config_filteredMachine" border stripe size="small" v-loading="config_loadingMachine" height="420">
             <el-table-column label="ProjectCode" prop="pcode" width="150"></el-table-column>
             <el-table-column label="机种名称" prop="model" width="180"></el-table-column>
             <el-table-column label="客户别" prop="cust" width="120"></el-table-column>
@@ -1761,8 +1784,10 @@
             <el-input v-model="categoryFilter" placeholder="搜索 Category / 说明" clearable size="small"></el-input>
             <div style="flex:1"></div>
             <el-button type="primary" size="small" icon="el-icon-plus" @click="config_openEditCategory(null)">新增类别</el-button>
+            <el-button plain size="small" icon="el-icon-download"
+                       @click="export_tableByRef('cfgCategoryTable', 'Category类别-' + config_readinessYear + '-' + export_stamp() + '.xlsx', 'Category类别')">导出 Excel</el-button>
           </div>
-          <el-table :data="config_filteredCategory" border stripe size="small" v-loading="config_loadingCategory" height="420">
+          <el-table ref="cfgCategoryTable" :data="config_filteredCategory" border stripe size="small" v-loading="config_loadingCategory" height="420">
             <el-table-column label="Category" prop="code" width="180">
               <template slot-scope="scope"><span class="mono">[[ scope.row.code ]]</span></template>
             </el-table-column>
@@ -1785,7 +1810,11 @@
         <!-- Tab 7: 部门与厂区（只读） -->
         <el-tab-pane label="部门与厂区（只读）" name="dept">
           <el-alert title="DDIS Departments 自动同步，只读查看" type="info" show-icon style="margin-bottom:8px;"></el-alert>
-          <el-table :data="deptList" border stripe size="small" v-loading="config_loadingDept" height="420">
+          <div class="tab-toolbar">
+            <el-button plain size="small" icon="el-icon-download"
+                       @click="export_tableByRef('cfgDeptTable', '部门与厂区-' + config_readinessYear + '-' + export_stamp() + '.xlsx', '部门与厂区')">导出 Excel</el-button>
+          </div>
+          <el-table ref="cfgDeptTable" :data="deptList" border stripe size="small" v-loading="config_loadingDept" height="420">
             <el-table-column label="厂区代碼" prop="plant" width="120"></el-table-column>
             <el-table-column label="厂区名称" prop="plant_name" width="200"></el-table-column>
             <el-table-column label="部门代码" prop="dept_code" width="130"></el-table-column>
@@ -1801,7 +1830,11 @@
         <!-- Tab 8: 配置变更历史（只读） -->
         <el-tab-pane label="配置变更历史（只读）" name="config-log">
           <el-alert title="所有配置变更均会自动记录到此处" type="success" show-icon style="margin-bottom:8px;"></el-alert>
-          <el-table :data="configLogList" border stripe size="small" v-loading="config_loadingLog" height="420">
+          <div class="tab-toolbar">
+            <el-button plain size="small" icon="el-icon-download"
+                       @click="export_tableByRef('cfgLogTable', '配置变更历史-' + config_readinessYear + '-' + export_stamp() + '.xlsx', '配置变更历史')">导出 Excel</el-button>
+          </div>
+          <el-table ref="cfgLogTable" :data="configLogList" border stripe size="small" v-loading="config_loadingLog" height="420">
             <el-table-column label="时间" prop="created_at" width="170"></el-table-column>
             <el-table-column label="表名" prop="table_name" width="140"></el-table-column>
             <el-table-column label="操作类型" prop="action" width="100">
@@ -1955,6 +1988,7 @@
 <script src="{% static 'download_UPK/vue@2.6.10/dist/vue.js' %}"></script>
 <script src="{% static 'download_UPK/element-ui@2.12.0/lib/index.js' %}"></script>
 <script src="{% static 'js/axios.min.js' %}"></script>
+<script src="{% static 'js/xlsx.full.min.js' %}"></script>
 <script>
 if (window.Vue && window.ELEMENT) { Vue.use(ELEMENT); }
 
@@ -2256,6 +2290,218 @@ new Vue({
   },
 
   methods: {
+
+    /* ============================================================= */
+    /* 纯前端导出 Excel（SheetJS = static/js/xlsx.full.min.js）        */
+    /* 只导出表格当前已加载 / 已筛选的行，不发任何请求                  */
+    /* ============================================================= */
+
+    /* 文件名时间戳：YYYYMMDD_HHmm */
+    export_stamp: function() {
+      var d = new Date();
+      var p = function(n) { return (n < 10 ? '0' : '') + n; };
+      return String(d.getFullYear()) + p(d.getMonth() + 1) + p(d.getDate())
+             + '_' + p(d.getHours()) + p(d.getMinutes());
+    },
+
+    /* 统一写入并下载：sheets = [{ name, aoa, cols }] */
+    export_aoa: function(filename, sheets) {
+      if (typeof XLSX === 'undefined') {
+        this.$message.error('导出组件未加载，请刷新页面');
+        return;
+      }
+      var wb = XLSX.utils.book_new();
+      (sheets || []).forEach(function(s) {
+        var ws = XLSX.utils.aoa_to_sheet(s.aoa || []);
+        if (s.cols && s.cols.length) ws['!cols'] = s.cols;
+        XLSX.utils.book_append_sheet(wb, ws, String(s.name || 'Sheet1').substring(0, 31));
+      });
+      XLSX.writeFile(wb, filename);
+    },
+
+    /* 列宽：按表头文字长度估一个可读宽度 */
+    export_widths: function(header) {
+      return (header || []).map(function(h) {
+        var n = String(h === null || h === undefined ? '' : h).length + 6;
+        return { wch: Math.max(9, Math.min(n, 34)) };
+      });
+    },
+
+    /* 单元格取值：null / undefined 写成空字符串 */
+    export_cell: function(v) {
+      return (v === null || v === undefined) ? '' : v;
+    },
+
+    /* 通用表格导出：表头取 el-table 的列定义，数据默认取该表格当前 :data
+       rows 传入时导出该数组（用于「本地分页」的表格导出全部筛选结果，而不是只导当前页） */
+    export_tableByRef: function(refName, filename, sheetName, rows) {
+      var t = this.$refs[refName];
+      if (!t) {
+        this.$message.error('表格尚未渲染，请先打开对应页签再导出');
+        return;
+      }
+      var data = rows && rows.length ? rows : (t.data || []);
+      if (!data.length) {
+        this.$message.warning('当前没有可导出的数据');
+        return;
+      }
+      var header = [], pick = [];
+      (t.columns || []).forEach(function(c) {
+        if (c.property && c.label && c.label !== '操作') {
+          header.push(c.label);
+          pick.push(c.property);
+        }
+      });
+      if (!header.length) {
+        /* 月份列由 v-for 动态生成、没有 prop：退回按行对象字段展开 */
+        var first = data[0] || {};
+        var alias = { budget: '預算', combined: '實際/推估', diff: '差異', values: '數值' };
+        Object.keys(first).forEach(function(k) {
+          if (k === 'level' || k === 'key') return;
+          if (Array.isArray(first[k])) {
+            first[k].forEach(function(_, i) {
+              header.push((alias[k] || k) + (i + 1) + '月');
+              pick.push(k + '[' + i + ']');
+            });
+          } else {
+            header.push(k);
+            pick.push(k);
+          }
+        });
+      }
+      var self = this;
+      var aoa = [header];
+      data.forEach(function(row) {
+        aoa.push(pick.map(function(p) {
+          if (p.indexOf('[') > 0) {
+            var parts = p.split('[');
+            var arr = row[parts[0]] || [];
+            return self.export_cell(arr[parseInt(parts[1], 10)]);
+          }
+          return self.export_cell(row[p]);
+        }));
+      });
+      this.export_aoa(filename, [{
+        name: sheetName || 'Sheet1', aoa: aoa, cols: this.export_widths(header)
+      }]);
+    },
+
+    /* ----- A. 预算明细：表头与 static/src/modelfiles/預算明細.xlsx 第 3 行一致 ----- */
+    export_budgetHeaders: function() {
+      return ['預算編號', '類別', '預算部門代碼', '預算負責人', 'Material_Group', 'Matrial_Type',
+              'CUST', 'Category', 'ProjectCode', 'ProjectName', '單價(CNY)',
+              'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+              '總數量',
+              'Jan金額', 'Feb金額', 'Mar金額', 'Apr金額', 'May金額', 'Jun金額',
+              'Jul金額', 'Aug金額', 'Sep金額', 'Oct金額', 'Nov金額', 'Dec金額'];
+    },
+
+    /* kind：in=预算内 / t=专案推估 T / w=预算外 W；tag 追加在文件名上（③ 弹窗 T 列表用 -T） */
+    export_budgetFile: function(kind, tag) {
+      var map = {
+        'in': { rows: this.budgetList,     label: '预算内' },
+        't':  { rows: this.budgetOutList,  label: '专案推估T' },
+        'w':  { rows: this.budgetOutWList, label: '预算外W' }
+      };
+      var cfg = map[kind];
+      if (!cfg) return;
+      var rows = cfg.rows || [];
+      if (!rows.length) {
+        this.$message.warning('当前没有可导出的数据');
+        return;
+      }
+      var num = function(v) { var n = Number(v); return isNaN(n) ? 0 : n; };
+      var round2 = function(n) { return Math.round(n * 100) / 100; };
+      var year = rows[0].year || this.budget_uploadYear || new Date().getFullYear();
+      var header = this.export_budgetHeaders();
+      /* 复刻上传模板的前两行：第 1 行大标题、第 2 行说明、第 3 行表头 */
+      var aoa = [
+        [year + ' 预算明细（由 Budget6417 导出）'],
+        ['預算編號 仅作参考，导入时按年度+部门重新取号；退還行数量为负数'],
+        header
+      ];
+      rows.forEach(function(r) {
+        var price = num(r.price);
+        var qty = MONTH_FIELDS.map(function(f) { return num(r[f]); });
+        var total = qty.reduce(function(a, b) { return a + b; }, 0);
+        var line = [r.no || '', r.cat || '', r.dept || '', r.owner_display || r.owner || '',
+                    r.mg || '', r.mt || '', r.cust || '', r.cg || '', r.pcode || '', r.pname || '',
+                    price];
+        qty.forEach(function(q) { line.push(q); });
+        line.push(round2(total));
+        qty.forEach(function(q) { line.push(round2(q * price)); });
+        aoa.push(line);
+      });
+      var name = cfg.label + (tag || '') + '-' + year + '-' + this.export_stamp() + '.xlsx';
+      this.export_aoa(name, [{ name: '预算明细', aoa: aoa, cols: this.export_widths(header) }]);
+    },
+
+    /* ----- B. 月度明细：表头与 6417明細-實際.xlsx 第 1 行一致（22 列） ----- */
+    export_actualFile: function() {
+      var rows = this.actualList || [];
+      if (!rows.length) {
+        this.$message.warning('当前没有可导出的数据');
+        return;
+      }
+      var cols = [
+        ['Plnt', 'plnt'], ['新Plnt', 'new_plnt'], ['Mvt', 'mvt'], ['Post date', 'post_date'],
+        ['Location', 'location'], ['Material', 'material'], ['Qty', 'qty'],
+        ['G/L Acct', 'gl_acct'], ['Order', 'order'], ['Header text', 'header_text'],
+        ['Item text', 'item_text'], ['Cost Ctr', 'cost_ctr'], ['Reference', 'reference'],
+        ['Material Description', 'material_desc'], ['Standard', 'standard'], ['ZBW2', 'zbw2'],
+        ['Amount(USD)', 'amount_usd'], ['Amount(CNY)', 'amount_cny'], ['PCA', 'pca'],
+        ['Mat.Doc', 'mat_doc'], ['Line', 'line'], ['費用屬性', 'fee_attr']
+      ];
+      var header = cols.map(function(c) { return c[0]; });
+      var aoa = [header];
+      rows.forEach(function(r) {
+        aoa.push(cols.map(function(c) {
+          if (c[1] === 'post_date') return String(r.post_date || '').substring(0, 10);
+          return (r[c[1]] === null || r[c[1]] === undefined) ? '' : r[c[1]];
+        }));
+      });
+      var year = rows[0].year || String(rows[0].post_date || '').substring(0, 4)
+                 || new Date().getFullYear();
+      this.export_aoa('月度明细-' + year + '-' + this.export_stamp() + '.xlsx',
+        [{ name: '月度明细', aoa: aoa, cols: this.export_widths(header) }]);
+    },
+
+    /* ----- C. 配置三类：表头按 cust_io / matrule_io 的列名，可直接重新导入 ----- */
+    export_configColsFile: function(rows, label, cols, year) {
+      if (!rows || !rows.length) {
+        this.$message.warning('当前没有可导出的数据');
+        return;
+      }
+      var header = cols.map(function(c) { return c[0]; });
+      var aoa = [header];
+      rows.forEach(function(r) {
+        aoa.push(cols.map(function(c) {
+          return (r[c[1]] === null || r[c[1]] === undefined) ? '' : r[c[1]];
+        }));
+      });
+      this.export_aoa(label + '-' + year + '-' + this.export_stamp() + '.xlsx',
+        [{ name: label, aoa: aoa, cols: this.export_widths(header) }]);
+    },
+    export_matRuleFile: function() {
+      /* 列名与顺序对齐 static/src/modelfiles/Budget6417物料分类规则.xlsx 第 4 行表头 */
+      this.export_configColsFile(this.config_filteredMatRule, '物料分类规则', [
+        ['优先级', 'priority'], ['匹配对象', 'obj'], ['匹配方式', 'how'], ['匹配内容', 'val'],
+        ['Material_Group', 'mg'], ['Matrial_Type', 'mt']
+      ], this.config_readinessYear);
+    },
+    export_custAliasFile: function() {
+      /* 前 5 列与 Budget6417客户别名.xlsx 表头一致，末尾追加导入可选的「厂区 / 生效年度」 */
+      this.export_configColsFile(this.config_filteredCustAlias, '客户别名映射', [
+        ['预算侧编码', 'budget_cust'], ['实际侧编码', 'actual_pca'], ['标准客户编码', 'std_cust'],
+        ['厂区', 'site'], ['说明', 'note'], ['生效年度', 'since_year']
+      ], this.config_readinessYear);
+    },
+    export_custBUFile: function() {
+      this.export_configColsFile(this.config_filteredCustBU, '客户BU对应', [
+        ['客户别', 'customer'], ['标准客户码', 'std_customer'], ['BU', 'bu'],
+        ['说明', 'note'], ['生效年度', 'since_year']
+      ], this.config_readinessYear);
+    },
 
     /* ============================================================= */
     /* Dashboard 入口 / 共用工具                                       */
@@ -2736,9 +2982,6 @@ new Vue({
       this.actual_page = 1;
       this.actual_fetch();
     },
-    actual_exportData: function() {
-      ElementUI.Message.info('导出接口可扩展为 /Budget6417/api/actual/export/');
-    },
     actual_downloadTemplate: function() {
       window.open('/Budget6417/api/actual/upload/template/');
     },
@@ -2885,9 +3128,6 @@ new Vue({
           ElementUI.Message.error((err.response && err.response.data && err.response.data.error) || '挂接失败');
         })
         .finally(function() { vm.exec_pickLoading = false; });
-    },
-    exec_exportData: function() {
-      ElementUI.Message.info('导出接口可扩展为 /Budget6417/api/actual/exec/export/');
     },
     actual_onUploadSuccess: function(res) {
       this.actual_uploadLoading = false;
@@ -3079,9 +3319,6 @@ new Vue({
                               machine: '', only_diff: false };
       this.compare_fetch();
     },
-    compare_exportData: function() {
-      ElementUI.Message.info('导出接口可扩展为 /Budget6417/api/compare/export/');
-    },
     compare_openEdit: function(row) {
       this.compare_form = JSON.parse(JSON.stringify(row));
       this.compare_editDialogVisible = true;
@@ -3183,9 +3420,6 @@ new Vue({
     },
     cost_buRowClass: function(p) {
       return p.row.level === 1 ? 'bu-total-row' : '';
-    },
-    cost_exportData: function() {
-      ElementUI.Message.info('导出接口可扩展为 /Budget6417/api/cost/export/');
     },
 
     /* ============================================================= */
